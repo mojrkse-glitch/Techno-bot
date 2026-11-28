@@ -13,6 +13,8 @@ from database import transaction
 
 REQUIRED = ("GEMINI_API_KEY", "SUPABASE_URL", "SUPABASE_SERVICE_ROLE_KEY",
             "CANVA_ACCESS_TOKEN", "CANVA_BRAND_TEMPLATE_ID", "CANVA_FIELD_MAP", "CV_WEBHOOK_SECRET")
+BRAND_SETTINGS = ("CANVA_BRAND_TEMPLATE_ID", "CANVA_FIELD_MAP")
+DESIGN_PAGES = {"en": 1, "ar": 2}
 CANVA = "https://api.canva.com/rest/v1"
 GEMINI = "https://generativelanguage.googleapis.com/v1beta/models"
 MAX_PDF = 10 * 1024 * 1024
@@ -40,7 +42,8 @@ def init(conn):
 
 
 def missing_settings():
-    return [name for name in REQUIRED if not os.getenv(name)]
+    return [name for name in REQUIRED if not os.getenv(name)
+            and not (os.getenv("CANVA_DESIGN_ID") and name in BRAND_SETTINGS)]
 
 
 def status(oid):
@@ -151,26 +154,74 @@ def template_values(cv):
     return values
 
 
-def autofill(oid, organized):
-    template = os.environ["CANVA_BRAND_TEMPLATE_ID"]
-    if not re.fullmatch(r"[A-Za-z0-9_-]+", template):
-        raise ValueError("Invalid template ID")
-    values = template_values(organized["cv"])
+def design_values(cv, language):
+    info = cv["personal_info"]
+    values = {
+        "full_name": info["full_name"],
+        "target_job_title": info["job_title"],
+        "contact_line": " | ".join(info[key] for key in ("phone", "location", "email")),
+        "professional_summary": cv["professional_summary"],
+        "education_line": "\n".join(" · ".join(filter(None, entry.values())) for entry in cv["education"]),
+        "skills_block": " • ".join(cv["skills"]),
+        "certification_line": "",
+        "project_header": "",
+        "project_outcome": "",
+    }
+    if cv["languages"]:
+        language_label = "اللغات" if language == "ar" else "Languages"
+        languages = " • ".join(f"{entry['language']} · {entry['level']}" for entry in cv["languages"])
+        language_line = f"{language_label} — {languages}"
+        values["skills_block"] = "\n".join(filter(None, (values["skills_block"], language_line)))
+    for position in (1, 2):
+        values[f"experience_{position}_header"] = ""
+        values[f"experience_{position}_bullets"] = ""
+    for index, job in enumerate(cv["work_experience"]):
+        header = f"{job['company']} | {job['job_title']} | {job['start_date']} – {job['end_date']}"
+        bullets = "\n".join(f"• {line}" for line in job["responsibilities"])
+        if index < 2:
+            values[f"experience_{index + 1}_header"] = header
+            values[f"experience_{index + 1}_bullets"] = bullets
+        else:
+            key = "experience_2_bullets"
+            extra_experience = "\n".join(filter(None, (header, bullets)))
+            values[key] = "\n\n".join(filter(None, (values[key], extra_experience)))
+    suffix = "_ar" if language == "ar" else ""
+    return {f"{name}{suffix}": value for name, value in values.items()}
+
+
+def brand_values(cv):
+    values = template_values(cv)
     mapping = json.loads(os.environ["CANVA_FIELD_MAP"])
     if (not isinstance(mapping, dict) or set(mapping) != set(values)
             or not all(isinstance(label, str) and label for label in mapping.values())
             or len(set(mapping.values())) != len(mapping)):
         raise ValueError("Invalid Canva field map")
+    return {label: values[key] for key, label in mapping.items()}
+
+
+def autofill(oid, organized):
+    design = os.getenv("CANVA_DESIGN_ID")
+    if design:
+        source = {"design_id": safe_id(design)}
+        path = f"/designs/{design}/dataset"
+        language = organized["language"]
+        values = design_values(organized["cv"], language)
+        organized = {**organized, "canva_export_page": DESIGN_PAGES[language]}
+    else:
+        template = safe_id(os.environ["CANVA_BRAND_TEMPLATE_ID"])
+        source = {"brand_template_id": template}
+        path = f"/brand-templates/{template}/dataset"
+        values = brand_values(organized["cv"])
+    dataset = canva("GET", path)["dataset"]
+    if any(dataset.get(label, {}).get("type") != "text" for label in values):
+        raise ValueError("Canva text labels do not match the source")
     checkpoint(oid, "autofill", organized)
-    dataset = canva("GET", f"/brand-templates/{template}/dataset")["dataset"]
-    if any(dataset.get(label, {}).get("type") != "text" for label in mapping.values()):
-        raise ValueError("Canva text labels do not match the template")
     try:
         job = request("POST", supabase_url("/functions/v1/techno-cv-autofill"),
                       {"x-techno-cv-secret": os.environ["CV_WEBHOOK_SECRET"]},
-                      json={"order_id": oid, "brand_template_id": template,
-                            "data": {label: {"type": "text", "text": values[key]}
-                                     for key, label in mapping.items()}}).json()
+                      json={"order_id": oid, **source, "data": {
+                          label: {"type": "text", "text": value} for label, value in values.items()
+                      }}).json()
         job_id = safe_id(job["job_id"])
     except requests.HTTPError as exc:
         if exc.response is not None and exc.response.status_code in {401, 404, 422}:
@@ -178,7 +229,7 @@ def autofill(oid, organized):
         raise Uncertain from exc
     except (requests.RequestException, ValueError, KeyError, TypeError) as exc:
         raise Uncertain from exc
-    return {"stage": "design", "canva_job": job_id}
+    return {"stage": "design", "canva_job": job_id, "organized": json.dumps(organized, ensure_ascii=False)}
 
 
 def safe_id(value):
@@ -223,7 +274,10 @@ def run_stage(row, source):
         job = poll(f"/autofills/{row['canva_job']}")
         return {"stage": "export", "design_id": safe_id(job["result"]["design"]["id"])}
     if stage == "export":
-        job = canva("POST", "/exports", json={"design_id": row["design_id"], "format": {"type": "pdf"}})
+        pdf_format = {"type": "pdf"}
+        if page := organized.get("canva_export_page"):
+            pdf_format["pages"] = [page]
+        job = canva("POST", "/exports", json={"design_id": row["design_id"], "format": pdf_format})
         return {"stage": "pdf", "export_job": safe_id(job["job"]["id"])}
     job = poll(f"/exports/{row['export_job']}")
     pdf = download(job["urls"][0])
@@ -294,14 +348,15 @@ def reconcile(oid):
         if not eligible(conn, oid) or not row or row["error"] != "uncertain":
             return False
     records = request("GET", supabase_url("/rest/v1/techno_cv_jobs"), supabase_headers(),
-                      params={"order_id": f"eq.{oid}", "select": "canva_job"}).json()
+                      params={"order_id": f"eq.{oid}", "select": "canva_job,organized"}).json()
     if not records or not records[0].get("canva_job"):
         return False
     job = safe_id(records[0]["canva_job"])
+    organized = records[0].get("organized") or json.loads(row["organized"])
     with transaction(write=True) as conn:
         return bool(eligible(conn, oid) and conn.execute("""UPDATE cv_pipeline
-            SET stage='design',canva_job=?,error=NULL,attempts=0,due=0
-            WHERE order_id=? AND error='uncertain'""", (job, oid)).rowcount)
+            SET stage='design',canva_job=?,organized=?,error=NULL,attempts=0,due=0
+            WHERE order_id=? AND error='uncertain'""", (job, json.dumps(organized, ensure_ascii=False), oid)).rowcount)
 
 
 def pdf_file(oid):

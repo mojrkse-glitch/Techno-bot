@@ -107,6 +107,55 @@ class UpgradeTest(unittest.TestCase):
         self.assertEqual(database.get_user(101)["balance"], 5)
         self.assertFalse(database.change_cv_status(old["id"], "cancelled")[1])
 
+    def test_direct_canva_design_selects_resume_language_page(self):
+        cv = self.cv
+        cv["work_experience"] *= 3
+        cv["languages"] = [{"language": "Arabic", "level": "Native"}]
+        env = {key: "fixture" for key in cv_pipeline.REQUIRED if key not in cv_pipeline.BRAND_SETTINGS}
+        env.update(SUPABASE_URL="https://example.invalid", CANVA_DESIGN_ID="design-master")
+        for language, suffix, page in (("ar", "_ar", 2), ("en", "", 1)):
+            with self.subTest(language=language):
+                values = cv_pipeline.design_values(cv, language)
+                self.assertEqual(len(values), 13)
+                self.assertIn("example@example.test", values[f"contact_line{suffix}"])
+                self.assertIn("Arabic", values[f"skills_block{suffix}"])
+                self.assertIn("Example Firm", values[f"experience_2_bullets{suffix}"])
+                self.assertEqual(values[f"project_header{suffix}"], "")
+                dataset = {label: {"type": "text"} for label in values}
+                with (patch.dict("os.environ", env),
+                      patch.object(cv_pipeline, "checkpoint") as checkpoint,
+                      patch.object(cv_pipeline, "canva", side_effect=[
+                          {"dataset": dataset}, {"job": {"id": "export-1"}}]) as canva,
+                      patch.object(cv_pipeline, "request", return_value=Mock(
+                          json=lambda: {"job_id": "job-1"})) as request):
+                    self.assertEqual(cv_pipeline.missing_settings(), [])
+                    updates = cv_pipeline.autofill(1, {"cv": cv, "language": language})
+                    canva.assert_called_once_with("GET", "/designs/design-master/dataset")
+                    payload = request.call_args.kwargs["json"]
+                    self.assertEqual(payload["design_id"], "design-master")
+                    self.assertNotIn("brand_template_id", payload)
+                    self.assertEqual(payload["data"][f"full_name{suffix}"]["text"], "Example Person")
+                    self.assertEqual(checkpoint.call_args.args[2]["canva_export_page"], page)
+                    cv_pipeline.run_stage({"order_id": 1, "stage": "export", "design_id": "filled-design",
+                                           "organized": updates["organized"]}, None)
+                    canva.assert_called_with("POST", "/exports", json={
+                        "design_id": "filled-design", "format": {"type": "pdf", "pages": [page]},
+                    })
+
+    def test_recovered_design_keeps_export_page(self):
+        oid = self.submission()
+        local = {"cv": self.cv, "language": "ar"}
+        remote = {**local, "canva_export_page": 2}
+        with database.transaction(write=True) as connection:
+            connection.execute("""INSERT INTO cv_pipeline(order_id,stage,error,organized)
+                VALUES(?,'autofill','uncertain',?)""", (oid, json.dumps(local)))
+        with (patch.dict("os.environ", {"SUPABASE_URL": "https://example.invalid",
+                                        "SUPABASE_SERVICE_ROLE_KEY": "fixture"}),
+              patch.object(cv_pipeline, "request", return_value=Mock(
+                  json=lambda: [{"canva_job": "job-1", "organized": remote}]))):
+            self.assertTrue(cv_pipeline.reconcile(oid))
+        self.assertEqual(json.loads(cv_pipeline.status(oid)["organized"])["canva_export_page"], 2)
+
     def test_pipeline_checkpoints_and_admin_delivery(self):
         oid = self.submission()
         mapping = {key: f"L_{key}" for key in cv_pipeline.template_values(self.cv)}

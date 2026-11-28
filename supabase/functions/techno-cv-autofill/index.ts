@@ -16,11 +16,19 @@ Deno.serve(async (req) => {
 
   const token = Deno.env.get("TEC_CANVA_ACCESS_TOKEN");
   const template = Deno.env.get("TEC_CANVA_BRAND_TEMPLATE_ID");
-  if (!token || !template) return reply({ error: "missing_config" }, 422);
+  const design = Deno.env.get("TEC_CANVA_DESIGN_ID");
+  if (!token || (!template && !design)) return reply({ error: "missing_config" }, 422);
   const input = await req.json().catch(() => null);
   if (!input || !Number.isSafeInteger(input.order_id) || input.order_id < 1 ||
-      input.brand_template_id !== template || !input.data ||
-      typeof input.data !== "object" || Array.isArray(input.data)) {
+      !input.data || typeof input.data !== "object" || Array.isArray(input.data)) {
+    return reply({ error: "invalid_payload" }, 422);
+  }
+  const source = design && input.design_id === design && input.brand_template_id === undefined
+    ? { type: "create_from_design", design_id: design }
+    : template && input.brand_template_id === template && input.design_id === undefined
+    ? { brand_template_id: template }
+    : null;
+  if (!source) {
     return reply({ error: "invalid_payload" }, 422);
   }
 
@@ -42,7 +50,7 @@ Deno.serve(async (req) => {
       redirect: "error",
       signal: AbortSignal.timeout(8000),
       headers: { Authorization: `Bearer ${token}`, "Content-Type": "application/json" },
-      body: JSON.stringify({ brand_template_id: template, title: `Techno Pay CV #${id}`, data: input.data }),
+      body: JSON.stringify({ ...source, title: `Techno Pay CV #${id}`, data: input.data }),
     });
     if ([400, 401, 403, 404, 422, 429].includes(response.status)) {
       const { error } = await jobs().update({ submit_state: null }).eq("order_id", id)
