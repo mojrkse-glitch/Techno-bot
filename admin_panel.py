@@ -10,6 +10,7 @@ import api
 import catalog
 import checkout
 import commerce_db as store
+import cv_admin_review
 import cv_delivery
 import cv_intake
 import cv_pipeline
@@ -348,6 +349,7 @@ def handle_callback(bot, call, states):
     state = states.get(uid, {})
     view = state.copy() if state.get("mode") == "admin" else {"mode": "admin"}
     view.pop("action", None)
+    view.pop("cv_review_edit", None)
     for key, commit in (("wallet_preview", "w_commit"), ("price_preview", "commit_price"), ("op_preview", "opcommit"),
                         ("cv_file_preview", "cvfilego"), ("cv_generated_preview", "cvsendpdfgo")):
         if action != commit:
@@ -410,6 +412,8 @@ def handle_callback(bot, call, states):
             if not sent:
                 note = "تم تحديث الطلب. تعذّر إرسال إشعار تيليغرام للعميل."
         cv_card(bot, chat_id, msg_id, row, note)
+    elif action in {"cvr_show", "cvr_original", "cvr_approve", "cvr_job", "cvr_field"}:
+        cv_admin_review.callback(sys.modules[__name__], bot, call, view, action, args)
     elif action in {"cvfile", "cvfilere", "cvfileok", "cvfilego"}:
         cv_delivery.callback(sys.modules[__name__], bot, call, view, action, args)
     elif action in {"cvpdf", "cvsendpdf", "cvsendpdfgo", "cvresume", "cvreconcile", "cvorganized"}:
@@ -482,6 +486,9 @@ def handle_text(bot, message, view):
         return
     if action == "op_input":
         ops_console.text_input(sys.modules[__name__], bot, message, view)
+        return
+    if action == "cv_review_edit":
+        cv_admin_review.handle_text(sys.modules[__name__], bot, message, view)
         return
     if action == "cv_file":
         cv_delivery.admin_file(sys.modules[__name__], bot, message, view)

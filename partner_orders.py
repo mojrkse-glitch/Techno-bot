@@ -35,10 +35,6 @@ def body_of(row):
     return body if isinstance(body, dict) else {}
 
 
-def is_partner(row):
-    return body_of(row).get("supplier") == "gs"
-
-
 def delivery_values(source):
     if not isinstance(source, dict):
         return []
@@ -54,7 +50,8 @@ def to_supplier(order):
     status = STATUS.get(str(order.get("status", "")).upper(), "unknown")
     delivery = order.get("delivery") if isinstance(order.get("delivery"), dict) else {}
     items = delivery_values(delivery)
-    for line in order.get("lines") or []:
+    lines = order.get("lines")
+    for line in lines if isinstance(lines, list) else []:
         if isinstance(line, dict):
             items.extend(delivery_values(line) or delivery_values(line.get("delivery")))
     if status == "completed" and not items:
@@ -62,7 +59,7 @@ def to_supplier(order):
     quantity = order.get("quantity") if isinstance(order.get("quantity"), int) else None
     result = {"id": order.get("orderCode"), "status": status, "total": order.get("totalCharged"), "refunded": 0,
               "delivery": {"items": items, "instructions": str(delivery.get("instructions") or "")}}
-    if order.get("lines"):
+    if isinstance(lines, list) and lines:
         result["delivered_quantity"] = len(items)
     elif quantity is not None:
         result["delivered_quantity"] = quantity
@@ -99,22 +96,32 @@ def find_existing(token):
     status, data = partner_api.request("GET", "/orders?externalOrderId=" + urlquote(token, safe=""))
     if status != 200 or not isinstance(data, dict) or not isinstance(data.get("data"), list):
         return "error", None
-    match = next((entry for entry in data["data"] if isinstance(entry, dict) and entry.get("orderCode")), None)
-    if not match:
+    entries = data["data"]
+    if not entries:
         return "none", None
-    status, detail = partner_api.get_order(match["orderCode"])
-    if status == 200 and isinstance(detail, dict) and detail.get("ok"):
+    matches = [entry for entry in entries if isinstance(entry, dict) and entry.get("externalOrderId") == token]
+    if len(matches) != 1 or not matches[0].get("orderCode"):
+        return "error", None
+    code = matches[0]["orderCode"]
+    status, detail = partner_api.get_order(code)
+    if (status == 200 and isinstance(detail, dict) and detail.get("ok")
+            and detail.get("orderCode") == code and detail.get("externalOrderId", token) == token):
         return "found", detail
     return "error", None
 
 
 def outcome(row, status, data):
     import checkout
-    if isinstance(data, dict) and data.get("ok") and data.get("orderCode"):
-        checkout.supplier_result(row, to_supplier(data))
+    if 200 <= status < 300 and isinstance(data, dict) and data.get("ok") and data.get("orderCode"):
+        if data.get("externalOrderId", row["token"]) != row["token"]:
+            review(row, "partner_reference_mismatch")
+        else:
+            checkout.supplier_result(row, to_supplier(data))
         return
     code = partner_api.error_code(data)
-    if code in REJECTED:
+    if row["supplier_id"]:
+        transient(row, "partner_status_unavailable")
+    elif code in REJECTED:
         fail(row, code)
     elif code == "INSUFFICIENT_BALANCE":
         review(row, "partner_insufficient_balance")

@@ -63,7 +63,8 @@ def jrk_request(method, endpoint, payload=None, extra_headers=None, lang="en", t
 
 def fetch_reseller_wallet():
     status, data = jrk_request("GET", "/me")
-    return data.get("wallet", {}) if status == 200 else {}
+    wallet = data.get("wallet")
+    return wallet if status == 200 and isinstance(wallet, dict) else {}
 
 
 def get_icon(name):
@@ -98,22 +99,34 @@ def load_catalog(lang, force):
 
 
 def fetch_catalog(lang, cached):
-    items = []
+    items = {}
     seen_offsets = set()
     offset = 0
     while offset not in seen_offsets:
         seen_offsets.add(offset)
         status, data = jrk_request("GET", f"/products?offset={offset}&limit=100", lang=lang, timeout=(2, 5))
-        if status != 200 or not isinstance(data.get("data"), list):
-            RETRY_AFTER[lang] = time.monotonic() + FAIL_BACKOFF
-            return cached
-        items.extend(dict(product, smart_cat=detect_category(product["name"]), icon=get_icon(product["name"]))
-                     for product in data["data"])
-        offset = data.get("pagination", {}).get("next_offset")
-        if offset is None:
-            RETRY_AFTER.pop(lang, None)
-            CACHE[lang] = (time.monotonic(), items)
-            return items
+        entries = data.get("data")
+        pagination = data.get("pagination", {})
+        if status != 200 or not isinstance(entries, list) or not isinstance(pagination, dict):
+            break
+        for product in entries:
+            if (not isinstance(product, dict) or not isinstance(product.get("id"), str) or not product["id"]
+                    or not isinstance(product.get("name"), str) or not product["name"].strip()
+                    or (product.get("input") is not None and not isinstance(product["input"], dict))
+                    or (product.get("description") is not None and not isinstance(product["description"], str))):
+                break
+            name = product["name"]
+            items[product["id"]] = dict(product, smart_cat=detect_category(name), icon=get_icon(name))
+        else:
+            offset = pagination.get("next_offset")
+            if offset is None:
+                catalog = list(items.values())
+                RETRY_AFTER.pop(lang, None)
+                CACHE[lang] = (time.monotonic(), catalog)
+                return catalog
+            if type(offset) is int and offset >= 0:
+                continue
+        break
     RETRY_AFTER[lang] = time.monotonic() + FAIL_BACKOFF
     return cached
 

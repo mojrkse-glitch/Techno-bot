@@ -46,10 +46,16 @@ BRANDS = {
 }
 
 
+NORMALIZE_CHARS = {
+    **str.maketrans({"ـ": "", "ى": "ي", "ة": "ه"}),
+    **str.maketrans("٠١٢٣٤٥٦٧٨٩۰۱۲۳۴۵۶۷۸۹", "01234567890123456789"),
+}
+
+
 def normalize(value):
     value = "".join(char for char in unicodedata.normalize("NFKD", value.casefold())
                     if not unicodedata.combining(char))
-    value = value.translate(str.maketrans({"ـ": "", "ى": "ي", "ة": "ه"}))
+    value = value.translate(NORMALIZE_CHARS)
     return re.sub(r"[^\w]+|_+", " ", value).strip()
 
 

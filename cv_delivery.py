@@ -17,7 +17,6 @@ from telebot import apihelper
 import commerce_db as store
 import database as db
 from database import transaction
-from platform_db import rows, write
 
 EXTENSIONS = {
     ".pdf": {"application/pdf"},
@@ -71,17 +70,12 @@ def check_document(document):
 
 def complete_order(oid, actor, name):
     """يحوّل الطلب إلى تم التسليم ويضع إشعاراً للعميل مرة واحدة. آمن عند التكرار."""
-    changed = store.transition(oid, OPEN_STATES, "delivered", actor, action="cv_file_sent",
-                               reason=f"cv_file:{name}"[:200], delivered=int(time.time()))
-    row = store.order(oid)
-    if row:
-        write("INSERT OR IGNORE INTO push_queue(uid,kind,ref,unique_key) VALUES(?,'order',?,?)",
-              (row["user_id"], str(oid), f"cv_delivered:{oid}"))
-    return changed
+    return store.transition(oid, OPEN_STATES, "delivered", actor, action="cv_file_sent",
+                            reason=f"cv_file:{name}"[:200], delivered=int(time.time()))
 
 
 def claim(oid, actor, file_id, unique_id, name, force=False):
-    """يحجز الإرسال. يرجع (النتيجة، user_id). النتيجة ok أو order/sent/busy/uncertain."""
+    """يحجز الإرسال ويعيد حالة الحجز ومعرّف العميل ورقم المحاولة."""
     now = int(time.time())
     with transaction(write=True) as conn:
         order = open_order(conn, oid)
@@ -90,25 +84,26 @@ def claim(oid, actor, file_id, unique_id, name, force=False):
             conn.execute("UPDATE cv_deliveries SET state='uncertain',error='stale_sending',updated=? WHERE order_id=?", (now, oid))
             current = conn.execute("SELECT * FROM cv_deliveries WHERE order_id=?", (oid,)).fetchone()
         if current and current["state"] == "sent":
-            return "sent", current["user_id"]
+            return "sent", current["user_id"], None
         if not order:
-            return "order", None
+            return "order", None, None
         if current and current["state"] == "sending":
-            return "busy", order["user_id"]
+            return "busy", order["user_id"], None
         if current and current["state"] == "uncertain" and not force:
-            return "uncertain", order["user_id"]
+            return "uncertain", order["user_id"], None
         conn.execute("""INSERT INTO cv_deliveries(order_id,user_id,state,file_id,file_unique_id,file_name,attempts,updated)
             VALUES(?,?,'sending',?,?,?,1,?) ON CONFLICT(order_id) DO UPDATE SET state='sending',file_id=excluded.file_id,
             file_unique_id=excluded.file_unique_id,file_name=excluded.file_name,attempts=attempts+1,error=NULL,updated=excluded.updated""",
                      (oid, order["user_id"], file_id, unique_id, name, now))
         store.audit(conn, "cv_file_attempt", actor, oid, detail=name[:100])
-        return "ok", order["user_id"]
+        return "ok", order["user_id"], current["attempts"] + 1 if current else 1
 
 
-def mark(oid, state, error=None, message_id=None):
+def mark(oid, attempt, state, error=None, message_id=None):
     with transaction(write=True) as conn:
-        conn.execute("UPDATE cv_deliveries SET state=?,error=?,message_id=COALESCE(?,message_id),updated=? WHERE order_id=?",
-                     (state, error, message_id, int(time.time()), oid))
+        return bool(conn.execute("""UPDATE cv_deliveries SET state=?,error=?,message_id=?,updated=?
+            WHERE order_id=? AND attempts=? AND state IN ('sending','uncertain')""",
+            (state, error, message_id, int(time.time()), oid, attempt)).rowcount)
 
 
 def reconcile(oid, actor):
@@ -124,7 +119,7 @@ def send(bot, oid, actor, file_id, unique_id, name, force=False):
     """يرجع (sent|failed|uncertain|busy|order, تفاصيل)."""
     from locales import t
     file_ref = file_id if isinstance(file_id, str) else unique_id
-    result, owner = claim(oid, actor, file_ref, unique_id, name, force)
+    result, owner, attempt = claim(oid, actor, file_ref, unique_id, name, force)
     if result == "sent":
         reconcile(oid, actor)
         return "sent", "already"
@@ -136,17 +131,17 @@ def send(bot, oid, actor, file_id, unique_id, name, force=False):
     except apihelper.ApiTelegramException as exc:
         code = getattr(exc, "error_code", None)
         if code in DEFINITE:
-            mark(oid, "failed", str(code))
-            return "failed", code
-        mark(oid, "uncertain", f"api:{code}")
+            if mark(oid, attempt, "failed", str(code)):
+                return "failed", code
+            return "uncertain", code
+        mark(oid, attempt, "uncertain", f"api:{code}")
         return "uncertain", code
     except Exception as exc:
-        mark(oid, "uncertain", type(exc).__name__)
+        mark(oid, attempt, "uncertain", type(exc).__name__)
         return "uncertain", None
-    mark(oid, "sent", None, getattr(message, "message_id", None))
+    if not mark(oid, attempt, "sent", message_id=getattr(message, "message_id", None)):
+        return "uncertain", None
     complete_order(oid, actor, name)
-    with transaction(write=True) as conn:
-        store.audit(conn, "cv_file_sent", actor, oid, new=name[:100])
     return "sent", None
 
 
@@ -155,7 +150,7 @@ def confirm_arrived(oid, actor):
     with transaction(write=True) as conn:
         row = conn.execute("SELECT * FROM cv_deliveries WHERE order_id=?", (oid,)).fetchone()
         stale = row and row["state"] == "sending" and row["updated"] < int(time.time()) - STALE_SENDING
-        if not row or (row["state"] != "uncertain" and not stale):
+        if not row or not open_order(conn, oid) or (row["state"] != "uncertain" and not stale):
             return False
         conn.execute("UPDATE cv_deliveries SET state='sent',error='admin_confirmed',updated=? WHERE order_id=?", (int(time.time()), oid))
         store.audit(conn, "cv_file_confirmed", actor, oid)
