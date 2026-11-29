@@ -14,10 +14,13 @@ Deno.serve(async (req) => {
   }
   if (req.method !== "POST") return reply({ error: "method" }, 405);
 
-  const token = Deno.env.get("TEC_CANVA_ACCESS_TOKEN");
+  const fromBot = Deno.env.get("TEC_CANVA_USE_BOT_TOKEN") === "1";
+  const token = fromBot ? req.headers.get("x-techno-canva-token") : Deno.env.get("TEC_CANVA_ACCESS_TOKEN");
   const template = Deno.env.get("TEC_CANVA_BRAND_TEMPLATE_ID");
   const design = Deno.env.get("TEC_CANVA_DESIGN_ID");
-  if (!token || (!template && !design)) return reply({ error: "missing_config" }, 422);
+  if (!token || token.length > 4096 || /\s/.test(token) || (!template && !design)) {
+    return reply({ error: "missing_config" }, 422);
+  }
   const input = await req.json().catch(() => null);
   if (!input || !Number.isSafeInteger(input.order_id) || input.order_id < 1 ||
       !input.data || typeof input.data !== "object" || Array.isArray(input.data)) {
@@ -55,7 +58,7 @@ Deno.serve(async (req) => {
     if ([400, 401, 403, 404, 422, 429].includes(response.status)) {
       const { error } = await jobs().update({ submit_state: null }).eq("order_id", id)
         .eq("submit_state", "sending");
-      return reply({ error: "canva_rejected" }, error ? 503 : 422);
+      return reply({ error: "canva_rejected", canva_status: response.status }, error ? 503 : 422);
     }
     if (!response.ok) return reply({ error: "unconfirmed" }, 502);
     const job = (await response.json()).job?.id;

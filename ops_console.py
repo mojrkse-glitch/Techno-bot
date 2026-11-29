@@ -75,14 +75,17 @@ def card(panel, bot, chat, msg, oid, note=""):
     if row["product_id"] == "cv" and row["paid"] is not None and status in cv_delivery.OPEN_STATES:
         menu.add(panel.button("📎 إرسال CV للزبون", f"cvfile|{oid}"))
     pipeline_text = ""
-    missing = cv_pipeline.missing_settings() if row["product_id"] == "cv" else []
-    if missing and status in cv_delivery.OPEN_STATES:
-        pipeline_text += "\nالأتمتة متوقفة بسبب إعدادات ناقصة: " + ", ".join(missing)
-    if row["product_id"] == "cv" and cv_intake.submission(oid):
+    submission = row["product_id"] == "cv" and cv_intake.submission(oid)
+    if submission:
         menu.add(panel.button("⬇️ تنزيل JSON السيرة", f"cvjson|{oid}"))
         job = cv_pipeline.status(oid)
+        missing = cv_pipeline.missing_settings(job["stage"] if job else "rewrite")
+        if missing and status in cv_delivery.OPEN_STATES and not (job and job["error"] == "done"):
+            pipeline_text += "\nالمرحلة متوقفة بسبب إعدادات ناقصة: " + ", ".join(missing)
         if job:
             pipeline_text += "\nالمعالجة: " + cv_pipeline.LABELS[job["stage"]]
+            if job["last_failure"]:
+                pipeline_text += "\nآخر نتيجة: " + escape(job["last_failure"])
             if job["organized"]:
                 organized = json.loads(job["organized"])
                 if organized["missing"]:
