@@ -1,4 +1,5 @@
 import json
+import time
 import unittest
 from decimal import Decimal
 from pathlib import Path
@@ -8,6 +9,7 @@ from unittest.mock import Mock, patch
 
 import admin_panel
 import api
+import canva_oauth
 import checkout
 import commerce_db as store
 import cv_delivery
@@ -16,6 +18,7 @@ import cv_pipeline
 import database
 import main
 import notifications
+import requests
 import shop_ui
 from telebot import types
 
@@ -141,6 +144,55 @@ class UpgradeTest(unittest.TestCase):
                     canva.assert_called_with("POST", "/exports", json={
                         "design_id": "filled-design", "format": {"type": "pdf", "pages": [page]},
                     })
+
+    def test_cv_starts_gemini_before_canva_is_configured(self):
+        oid = self.submission()
+        organized = {"cv": self.cv, "language": "en", "missing": []}
+        with (patch.dict("os.environ", {"GEMINI_API_KEY": "fixture"}),
+              patch.object(cv_pipeline, "rewrite", return_value=organized) as rewrite,
+              patch.object(cv_pipeline, "autofill") as autofill):
+            cv_pipeline.tick()
+            cv_pipeline.tick()
+        rewrite.assert_called_once()
+        autofill.assert_not_called()
+        self.assertEqual(cv_pipeline.status(oid)["stage"], "autofill")
+        self.assertIsNone(cv_pipeline.status(oid)["error"])
+
+    def test_cv_admin_failure_has_http_status_without_response_data(self):
+        oid = self.submission()
+        response = requests.Response()
+        response.status_code = 429
+        response._content = b'{"message":"synthetic-private-cv-content"}'
+        response.request = requests.Request("POST", cv_pipeline.GEMINI + "/model:generateContent").prepare()
+        error = requests.HTTPError(response=response, request=response.request)
+        with (patch.dict("os.environ", {"GEMINI_API_KEY": "fixture"}),
+              patch.object(cv_pipeline, "request", side_effect=error)):
+            cv_pipeline.tick()
+        self.assertEqual(cv_pipeline.status(oid)["last_failure"], "Gemini · HTTP 429")
+        self.assertIsNone(cv_pipeline.status(oid)["organized"])
+
+    def test_canva_oauth_reuses_and_rotates_the_saved_refresh_token(self):
+        env = {"CANVA_CLIENT_ID": "client", "CANVA_CLIENT_SECRET": "fixture",
+               "CANVA_REFRESH_TOKEN": "seed"}
+        response = Mock()
+        response.status_code = 200
+        response.json.side_effect = [
+            {"access_token": "access-1", "refresh_token": "refresh-1", "expires_in": 3600},
+            {"access_token": "access-2", "refresh_token": "refresh-2", "expires_in": 3600},
+        ]
+        session = self.enterContext(patch.object(canva_oauth.requests, "post"))
+        session.return_value.__enter__.return_value = response
+        with patch.dict("os.environ", env), patch.object(canva_oauth.time, "time", return_value=1000) as now:
+            self.assertEqual(canva_oauth.access_token(), "access-1")
+            self.assertEqual(canva_oauth.access_token(), "access-1")
+            session.assert_called_once()
+            now.return_value = 4550
+            self.assertEqual(canva_oauth.access_token(), "access-2")
+            self.assertEqual([call.kwargs["data"]["refresh_token"] for call in session.call_args_list],
+                             ["seed", "refresh-1"])
+        path = database.DB_PATH.parent / ".cv-private" / "canva-oauth.json"
+        self.assertEqual(path.stat().st_mode & 0o777, 0o600)
+        self.assertEqual(json.loads(path.read_text())["refresh_token"], "refresh-2")
 
     def test_recovered_design_keeps_export_page(self):
         oid = self.submission()
@@ -295,7 +347,8 @@ class UpgradeTest(unittest.TestCase):
             purchase.assert_not_called()
 
     def test_catalog_backoff_and_local_edits(self):
-        with (patch.object(api, "CACHE", {"en": (0, [{"id": "test", "name": "Test",
+        expired = time.monotonic() - api.CATALOG_TTL - 1
+        with (patch.object(api, "CACHE", {"en": (expired, [{"id": "test", "name": "Test",
                                                       "smart_cat": "other", "icon": "x"}])}),
               patch.object(api, "RETRY_AFTER", {}),
               patch.object(api, "jrk_request", return_value=(503, {})) as supplier):
