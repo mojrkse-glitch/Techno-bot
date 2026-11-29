@@ -194,6 +194,11 @@ class UpgradeTest(unittest.TestCase):
               patch.object(cv_pipeline, "download", return_value=b"%PDF-test")):
             cv_pipeline.tick()
             cv_pipeline.tick()
+            self.assertEqual(cv_pipeline.status(oid)["stage"], "review")
+            self.assertEqual(stages, [])
+            self.assertEqual(canva_posts, [])
+            self.assertTrue(cv_pipeline.approve_review(oid, 0))
+            self.assertFalse(cv_pipeline.approve_review(oid, 0))
             cv_pipeline.tick()
             self.assertEqual(cv_pipeline.status(oid)["error"], "uncertain")
             self.assertFalse(cv_pipeline.resume(oid))
@@ -224,6 +229,72 @@ class UpgradeTest(unittest.TestCase):
         self.assertEqual(self.bot.send_document.call_count, 1)
         self.assertEqual(self.bot.send_document.call_args.args[0], 101)
         self.assertEqual(store.order(oid)["state"], "delivered")
+
+    def test_admin_review_corrects_draft_and_rejects_stale_approval(self):
+        original = self.cv
+        original["personal_info"]["job_title"] = "صيدليي"
+        original["professional_summary"] = "قمت بالصيدلة منذ سنتين تقريبا الا شهرين"
+        original["work_experience"][0].update(start_date="01/01/2025", end_date="01/01/2026",
+                                             responsibilities=[])
+        oid = self.payment()
+        token = cv_intake.issue_token(101, oid)
+        self.assertEqual(cv_intake.save(101, token, "ar", original), (oid, None))
+        result = {"items": ["عملت في الصادلة منذ نحو سنتين إلا شهرين."]}
+        response = Mock(json=lambda: {"candidates": [{"content": {"parts": [{"text": json.dumps(result)}]}}]})
+        with (patch.dict("os.environ", {"GEMINI_API_KEY": "fixture"}),
+              patch.object(cv_pipeline, "request", return_value=response)):
+            cv_pipeline.tick()
+        states = {}
+        chat = NS(type="private", id=999)
+        call = NS(id="c", message=NS(message_id=10, chat=chat), from_user=NS(id=998),
+                  data=f"adm|cvr_approve|{oid}|0")
+        with patch.object(admin_panel, "ADMIN_ID", 999):
+            admin_panel.handle_callback(self.bot, call, states)
+            self.assertEqual(cv_pipeline.status(oid)["stage"], "review")
+            call.from_user.id = 999
+            call.data = f"adm|cvr_show|{oid}"
+            admin_panel.handle_callback(self.bot, call, states)
+            preview = self.bot.edit_message_text.call_args.args[0]
+            self.assertIn("22 شهرًا", preview)
+            self.assertIn("12 شهرًا", preview)
+            self.assertIn("الصادلة", preview)
+            for field, text in (("title", "صيدلي"), ("summary", "عملت في الصيدلة لمدة سنة.")):
+                call.data = f"adm|cvr_field|{oid}|{field}"
+                admin_panel.handle_callback(self.bot, call, states)
+                admin_panel.handle_text(self.bot, NS(chat=chat, from_user=call.from_user, text=text), states[999])
+            call.data = f"adm|cvr_approve|{oid}|0"
+            admin_panel.handle_callback(self.bot, call, states)
+            self.assertEqual(cv_pipeline.status(oid)["stage"], "review")
+            call.data = f"adm|cvr_approve|{oid}|2"
+            admin_panel.handle_callback(self.bot, call, states)
+        job = cv_pipeline.status(oid)
+        self.assertEqual(job["stage"], "autofill")
+        corrected = json.loads(job["organized"])["cv"]
+        self.assertEqual(corrected["personal_info"]["job_title"], "صيدلي")
+        self.assertEqual(corrected["professional_summary"], "عملت في الصيدلة لمدة سنة.")
+        self.assertEqual(json.loads(cv_intake.submission(oid)["payload"])["cvData"], original)
+
+    def test_review_can_start_from_original_without_gemini(self):
+        oid = self.submission()
+        with patch.object(cv_pipeline, "request") as request:
+            self.assertTrue(cv_pipeline.original_draft(oid))
+            self.assertFalse(cv_pipeline.original_draft(oid))
+            cv_pipeline.tick()
+            request.assert_not_called()
+        self.assertEqual(cv_pipeline.review(oid)[1]["cv"], self.cv)
+
+    def test_review_migration_stops_queued_job_and_preserves_uncertain_submission(self):
+        queued = self.submission()
+        with database.transaction(write=True) as conn:
+            conn.execute("ALTER TABLE cv_pipeline DROP COLUMN review_revision")
+            conn.execute("INSERT INTO cv_pipeline(order_id,stage,organized) VALUES(?,'autofill','{}')", (queued,))
+            cv_pipeline.init(conn)
+            self.assertEqual(conn.execute("SELECT stage FROM cv_pipeline").fetchone()[0], "review")
+            conn.execute("UPDATE cv_pipeline SET stage='autofill',error='uncertain' WHERE order_id=?", (queued,))
+            conn.execute("ALTER TABLE cv_pipeline DROP COLUMN review_revision")
+            cv_pipeline.init(conn)
+            row = conn.execute("SELECT stage,error FROM cv_pipeline WHERE order_id=?", (queued,)).fetchone()
+            self.assertEqual(tuple(row), ("autofill", "uncertain"))
 
     def test_failed_integration_retains_input_and_resumes(self):
         oid = self.submission()

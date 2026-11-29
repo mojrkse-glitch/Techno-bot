@@ -82,6 +82,11 @@ def card(panel, bot, chat, msg, oid, note=""):
         missing = cv_pipeline.missing_settings(job["stage"] if job else "rewrite")
         if missing and status in cv_delivery.OPEN_STATES and not (job and job["error"] == "done"):
             pipeline_text += "\nالمرحلة متوقفة بسبب إعدادات ناقصة: " + ", ".join(missing)
+        if status in cv_delivery.OPEN_STATES:
+            if job and job["stage"] == "review":
+                menu.add(panel.button("📝 مراجعة نص السيرة", f"cvr_show|{oid}"))
+            elif (not job or job["stage"] == "rewrite") and (missing or (job and job["error"] == "failed")):
+                menu.add(panel.button("📝 فتح مسودة من بيانات الزبون", f"cvr_original|{oid}"))
         if job:
             pipeline_text += "\nالمعالجة: " + cv_pipeline.LABELS[job["stage"]]
             if job["last_failure"]:
