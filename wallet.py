@@ -105,6 +105,7 @@ def topup_reference(source, raw):
 
 
 def submit(uid, source, amount, rate, reference, nonce, destination_snapshot=None):
+    from app_settings import ADMIN_ID
     from commerce_db import audit
 
     reference = topup_reference(source, reference)
@@ -122,7 +123,7 @@ def submit(uid, source, amount, rate, reference, nonce, destination_snapshot=Non
     with transaction(write=True) as conn:
         row = conn.execute("SELECT * FROM wallet_topups WHERE nonce=?", (nonce,)).fetchone()
         if row:
-            return row, "existing"
+            return (row, "existing") if row["user_id"] == uid else (None, "duplicate")
         if conn.execute("""SELECT 1 FROM wallet_topups WHERE provider_group=? AND
             ((reference_key=? AND state IN ('pending','approved')) OR verified_reference=?)""",
                         (group, key, key)).fetchone():
@@ -131,6 +132,8 @@ def submit(uid, source, amount, rate, reference, nonce, destination_snapshot=Non
             destination,reference,reference_key,provider_group,submitted) VALUES(?,?,?,?,?,?,?,?,?,?,?,?)""",
                            (nonce, uid, source, currency, str(amount), str(rate), str(credit), destination, reference,
                             key, group, int(time.time())))
+        conn.execute("""INSERT INTO push_queue(uid,kind,ref,unique_key) VALUES(?,'topup_staff',?,?)""",
+                     (ADMIN_ID, str(cur.lastrowid), f"topup_staff:{cur.lastrowid}"))
         audit(conn, "topup_requested", uid, detail=f"topup:{cur.lastrowid}", new="pending")
         return conn.execute("SELECT * FROM wallet_topups WHERE id=?", (cur.lastrowid,)).fetchone(), "created"
 
@@ -180,5 +183,7 @@ def decide(oid, actor, decision, *, received=None, verified=None, reason=""):
                 return "invalid"
         conn.execute("""UPDATE wallet_topups SET state=?,reviewer=?,reviewed=?,reason=?,verified_reference=?
                         WHERE id=?""", (decision, actor, int(time.time()), reason, key, oid))
+        conn.execute("""INSERT INTO push_queue(uid,kind,ref,unique_key) VALUES(?,'topup_result',?,?)""",
+                     (row["user_id"], str(oid), f"topup_result:{oid}"))
         audit(conn, f"topup_{decision}", actor, old="pending", new=decision, detail=f"topup:{oid}")
         return decision

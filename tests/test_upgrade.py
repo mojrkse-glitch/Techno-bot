@@ -1,4 +1,5 @@
 import json
+import time
 import unittest
 from decimal import Decimal
 from pathlib import Path
@@ -16,7 +17,9 @@ import cv_pipeline
 import database
 import main
 import notifications
+import partner_orders
 import shop_ui
+import wallet
 from telebot import types
 
 
@@ -364,6 +367,107 @@ class UpgradeTest(unittest.TestCase):
                   patch.object(store, "wallet_purchase") as purchase):
                 shop_ui.issue(self.bot, 101, None, 101, "en", {101: state.copy()}, "presented", "wallet")
             purchase.assert_not_called()
+
+    def supplier_order(self, body):
+        with database.transaction(write=True) as conn:
+            database.change_balance(conn, 101, Decimal("20"))
+        row, created = store.wallet_purchase(101, "plan", "Fixture plan", 1, Decimal("5"), "3",
+                                             body, f"test-order-{time.time_ns()}")
+        self.assertTrue(created)
+        return row
+
+    def test_jrk_recovery_never_resubmits_from_incomplete_history(self):
+        row = self.supplier_order({"product_id": "plan"})
+        store.transition(row["id"], ("paid",), "sending")
+        with patch.object(api, "jrk_request", return_value=(200, {
+            "data": [], "pagination": {"next_offset": 50},
+        })) as provider:
+            checkout.process(row["id"])
+        self.assertTrue(all(call.args[0] == "GET" for call in provider.call_args_list))
+        self.assertEqual(store.order(row["id"])["reason"], "supplier_reconciliation_unavailable")
+
+    def test_invalid_supplier_order_does_not_block_later_orders(self):
+        invalid = self.supplier_order(None)
+        valid = self.supplier_order({"product_id": "plan"})
+        self.assertEqual(store.next_work()["id"], invalid["id"])
+        with patch.object(api, "jrk_request") as provider:
+            checkout.process(invalid["id"])
+            provider.assert_not_called()
+        self.assertEqual(store.order(invalid["id"])["state"], "review")
+        self.assertEqual(store.next_work()["id"], valid["id"])
+
+    def test_partner_lookup_requires_matching_reference_and_preserves_known_order(self):
+        row = self.supplier_order({"supplier": "gs", "product_slug": "plan", "quantity": 1})
+        with patch.object(partner_orders.partner_api, "request", return_value=(200, {
+            "data": [{"orderCode": "different", "externalOrderId": "different"}],
+        })), patch.object(partner_orders.partner_api, "get_order") as lookup:
+            self.assertEqual(partner_orders.find_existing(row["token"]), ("error", None))
+            lookup.assert_not_called()
+        self.assertTrue(store.transition(row["id"], ("paid",), "processing", supplier_id="existing"))
+        rejected = {"error": {"code": "PRODUCT_NOT_FOUND"}}
+        with patch.object(partner_orders.partner_api, "get_order", return_value=(404, rejected)):
+            checkout.process(row["id"])
+        updated = store.order(row["id"])
+        self.assertEqual(updated["state"], "processing")
+        self.assertEqual(updated["supplier_id"], "existing")
+        self.assertEqual(updated["reason"], "partner_status_unavailable")
+        self.assertFalse(checkout.request_refund(row["id"], 999, "fixture"))
+
+    def test_duplicate_supplier_reference_is_sent_to_review(self):
+        original = self.supplier_order({"product_id": "plan"})
+        duplicate = self.supplier_order({"product_id": "plan"})
+        store.transition(original["id"], ("paid",), "processing", supplier_id="same")
+        store.transition(duplicate["id"], ("paid",), "sending")
+        checkout.supplier_result(store.order(duplicate["id"]), {"id": "same", "status": "completed"})
+        row = store.order(duplicate["id"])
+        self.assertEqual(row["state"], "review")
+        self.assertIsNone(row["supplier_id"])
+        self.assertEqual(row["reason"], "supplier_reference_already_assigned")
+
+    def test_cv_delivery_blocks_refund_and_emits_one_status_notification(self):
+        oid = self.submission()
+
+        def send(*args, **kwargs):
+            self.assertFalse(checkout.request_refund(oid, 999, "fixture"))
+            return NS(message_id=987)
+
+        self.bot.send_document.side_effect = send
+        self.assertEqual(cv_delivery.send(self.bot, oid, 999, "fixture", "fixture", "cv.pdf")[0], "sent")
+        self.assertTrue(cv_delivery.reconcile(oid, 999))
+        with database.transaction() as conn:
+            notices = conn.execute("SELECT unique_key FROM push_queue WHERE kind='order' AND ref=?",
+                                   (str(oid),)).fetchall()
+        self.assertEqual([notice["unique_key"] for notice in notices], [f"{oid}:delivered"])
+
+    def test_topup_notifications_are_saved_with_state_and_credit_is_idempotent(self):
+        row, outcome = wallet.submit(101, "sham_usd", Decimal("5"), Decimal("1"), "123456789", "nonce")
+        self.assertEqual(outcome, "created")
+        self.assertEqual(wallet.submit(102, "sham_usd", Decimal("5"), Decimal("1"), "123456789", "nonce"),
+                         (None, "duplicate"))
+        with database.transaction() as conn:
+            self.assertEqual(conn.execute("SELECT kind FROM push_queue").fetchone()[0], "topup_staff")
+        self.assertEqual(wallet.decide(row["id"], 999, "approved", received=Decimal("5")), "approved")
+        self.assertEqual(wallet.decide(row["id"], 999, "approved", received=Decimal("5")), "closed")
+        self.assertEqual(database.get_user(101)["balance"], 5)
+        notifications.push(self.bot)
+        self.bot.send_message.assert_called_once()
+        self.assertEqual(self.bot.send_message.call_args.args[0], 101)
+
+    def test_catalog_keeps_last_good_snapshot_on_malformed_later_page(self):
+        cached = [{"id": "old", "name": "Old product"}]
+        responses = [(200, {"data": [{"id": "new", "name": "New product"}],
+                            "pagination": {"next_offset": 100}}),
+                     (200, {"data": [None], "pagination": {}})]
+        with patch.object(api, "CACHE", {"ar": (0, cached)}), patch.object(api, "RETRY_AFTER", {}):
+            with patch.object(api, "jrk_request", side_effect=responses) as provider:
+                self.assertEqual(api.load_catalog("ar", force=True), cached)
+                self.assertEqual(api.load_catalog("ar", force=False), cached)
+                self.assertEqual(provider.call_count, 2)
+
+    def test_search_matches_eastern_arabic_digits(self):
+        item = {"id": "plan", "name": "اشتراك كانفا 30 يوم"}
+        with patch.object(api, "listing_products", side_effect=lambda lang: [item] if lang == "ar" else []):
+            self.assertEqual(shop_ui.search_results("ar", "٣٠ يوم"), [item])
 
     def test_catalog_backoff_and_local_edits(self):
         with (patch.object(api, "CACHE", {"en": (0, [{"id": "test", "name": "Test",

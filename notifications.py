@@ -38,13 +38,34 @@ def push(bot):
             lang=db.get_user(uid)["lang"]
             if kind=="order":
                 row=store.order(int(ref))
-                bot.send_message(uid,f"📦 #{ref} · {label(lang,row['state'])}\n{escape((row['delivery'] or '')[:2500])}",reply_markup=order_keys(row,lang))
+                if row:
+                    bot.send_message(uid,f"📦 #{ref} · {label(lang,row['state'])}\n{escape((row['delivery'] or '')[:2500])}",reply_markup=order_keys(row,lang))
             elif kind == "cv_paid":
                 cv_intake.offer(bot, uid, uid, int(ref), lang, just_paid=True)
             elif kind=="design":
                 bot.send_message(ADMIN_ID,f"🎨 طلب تصميم #{ref}",reply_markup=menu(button("فتح الطلب",f"ds|card|{ref}")))
             elif kind=="staff":
                 bot.send_message(ADMIN_ID,f"⚠️ طلب يحتاج متابعة #{ref}",reply_markup=menu(button("فتح الطلب",f"adm|opview|{ref}")))
+            elif kind == "cv_review":
+                import cv_pipeline
+                job = cv_pipeline.status(int(ref))
+                if job and job["stage"] == "review":
+                    bot.send_message(ADMIN_ID, f"📝 مسودة السيرة جاهزة للمراجعة · #{ref}",
+                                     reply_markup=menu(button("مراجعة السيرة", f"adm|cvr_show|{ref}")))
+                elif job and job["stage"] == "rewrite" and job["error"] == "failed":
+                    bot.send_message(ADMIN_ID, f"⚠️ تعذّرت صياغة السيرة · #{ref}",
+                                     reply_markup=menu(button("عرض الطلب", f"adm|opview|{ref}")))
+            elif kind in {"topup_staff", "topup_result"}:
+                import wallet
+                import wallet_ui
+                topup = wallet.get(int(ref))
+                if topup and kind == "topup_staff" and topup["state"] == "pending":
+                    bot.send_message(ADMIN_ID, "🔔 <b>طلب شحن جديد</b>\n" + wallet_ui.summary(topup, "ar")
+                                     + f"\nالعميل: <code>{topup['user_id']}</code>",
+                                     reply_markup=menu(button("فتح الطلب", f"adm|w_card|{ref}")))
+                elif topup and kind == "topup_result":
+                    bot.send_message(uid, wallet_ui.summary(topup, lang),
+                                     reply_markup=menu(button("المحفظة / Wallet", "wallet")))
             elif kind=="reward":
                 bot.send_message(uid,f"🎁 +{escape(ref)} USD · "+("مكافأة إحالة" if lang=="ar" else "Referral reward"))
             else:

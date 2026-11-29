@@ -469,8 +469,12 @@ def tick():
                    "last_failure": failure_detail(row["stage"], error)}
     updates["working"] = None
     with transaction(write=True) as conn:
-        conn.execute(f"UPDATE cv_pipeline SET {','.join(f'{key}=?' for key in updates)} "
-                     "WHERE order_id=? AND working=?", (*updates.values(), oid, now))
+        updated = conn.execute(f"UPDATE cv_pipeline SET {','.join(f'{key}=?' for key in updates)} "
+                               "WHERE order_id=? AND working=?", (*updates.values(), oid, now)).rowcount
+        if updated and row["stage"] == "rewrite" and (updates.get("stage") == "review" or updates.get("error") == "failed"):
+            from app_settings import ADMIN_ID
+            conn.execute("""INSERT OR IGNORE INTO push_queue(uid,kind,ref,unique_key) VALUES(?,'cv_review',?,?)""",
+                         (ADMIN_ID, str(oid), f"cv_review:{oid}:{updates.get('stage', 'fallback')}"))
 
 
 def original_draft(oid):

@@ -141,7 +141,8 @@ def card(panel, bot, chat, msg, oid, note=""):
         if status == "cv_work":
             actions.append("cvsend")
         if status in {"cv_details", "cv_work", "failed"} or row["reason"] == "unapproved_invoice":
-            actions.append("refund")
+            if not delivery or delivery["state"] not in {"sending", "uncertain", "sent"}:
+                actions.append("refund")
         if status == "refund_requested":
             actions.append("sendrefund")
     if status == "invoice":

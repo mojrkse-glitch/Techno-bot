@@ -135,7 +135,7 @@ def collect(bot, message, lang, state, states):
     uid = message.from_user.id
     method, currency, dest, ar_ref, en_ref = wallet.METHODS[state["method"]]
     dest=state.get("destination",dest)
-    raw = message.text.strip()
+    raw = (message.text or "").strip()
     if state["step"] == "amount":
         cfg=store.settings()
         if cfg.get("enable:"+state["method"],"1")!="1" or dest!=cfg.get("dest:"+state["method"],wallet.METHODS[state["method"]][2]):
@@ -182,11 +182,6 @@ def collect(bot, message, lang, state, states):
         return
     if states.get(uid) is state:
         states.pop(uid, None)
-    from admin_panel import ADMIN_ID, notify
-
-    if outcome == "created":
-        notify(bot, ADMIN_ID, "🔔 <b>طلب شحن جديد</b>\n" + summary(row, "ar") + f"\nالعميل: <code>{uid}</code>",
-               reply_markup=menu(button("فتح الطلب", f"adm|w_card|{row['id']}")))
     bot.send_message(uid, ui_text(lang, "wallet_ui_topup_received", id=row['id']),
                      reply_markup=menu(button(ui_text(lang, "wallet_ui_view_request"), f"w_status|{row['id']}")))
 
@@ -274,11 +269,7 @@ def admin_callback(panel, bot, call, view, action, args):
         result = wallet.decide(oid, uid, decision, received=value if command == "approve" else None,
                                verified=txid, reason=value if command == "reject" else "")
         if result == decision:
-            updated = wallet.get(oid)
-            lang = db.get_user(row["user_id"])["lang"]
-            sent = panel.notify(bot, row["user_id"], summary(updated, lang),
-                                reply_markup=menu(button("المحفظة / Wallet", "wallet")))
-            note = "تم تسجيل القرار." if sent else "تم تسجيل القرار وتعذّر إشعار العميل."
+            note = "تم تسجيل القرار وجدولة إشعار العميل."
         else:
             note = {"mismatch": "المبلغ المستلم يختلف عن مبلغ الطلب. لا يزال الطلب قيد المراجعة.", "duplicate": "مرجع التحويل معتمد سابقاً.",
                     "hash": "معرّف المعاملة غير صحيح أو غير مطابق.", "closed": "سبق اتخاذ قرار بشأن الطلب."}.get(result, "تعذّر تسجيل القرار.")
@@ -286,7 +277,10 @@ def admin_callback(panel, bot, call, view, action, args):
 
 
 def admin_text(panel, bot, message, view):
-    uid, raw = message.from_user.id, message.text.strip()
+    uid, raw = message.from_user.id, (message.text or "").strip()
+    if not raw:
+        bot.send_message(message.chat.id, "أرسل القيمة المطلوبة كنص.")
+        return
     command, oid = view["wallet_action"], view["oid"]
     txid = None
     value = raw

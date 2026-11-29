@@ -1,4 +1,3 @@
-import json
 import logging
 import os
 import time
@@ -37,7 +36,10 @@ def stars_price(pid, usd, quantity=1, cost=None, settings=None):
     if usd is None:
         return None
     if unit:
-        stars = int(unit) * quantity
+        try:
+            stars = int(unit) * quantity
+        except (ValueError, TypeError):
+            return None
     elif rate:
         stars = int((usd / rate).to_integral_value(rounding=ROUND_CEILING))
     else:
@@ -79,12 +81,14 @@ def precheck(bot, query):
         meta = store.edits().get(row["product_id"], {})
         chosen = partner_orders.body_of(row).get("supplier") or "jrk"
         cost = None if meta.get("hidden") else supplier_quote(row["product_id"], row["quantity"], timeout=2.5, only=chosen)
-        valid = cost is not None and cost <= Decimal(row["quote_usd"]) and price(
+        quoted = money(row["quote_usd"])
+        valid = cost is not None and quoted is not None and cost <= quoted and price(
             row["product_id"], cost, row["quantity"]) == expected
     if valid and row["discount_base_stars"] and row["stars"]<row["discount_base_stars"] and row["quote_usd"]:
         settings=store.settings()
         net=money(settings.get("net_usd_per_star"))
-        valid=bool(net and (settings.get("allow_loss")=="1" or row["stars"]*net>=Decimal(row["quote_usd"])))
+        quoted = money(row["quote_usd"])
+        valid = bool(net and quoted is not None and (settings.get("allow_loss") == "1" or row["stars"] * net >= quoted))
     if valid and row["product_id"] == "cv":
         valid = (not store.edits().get("cv", {}).get("hidden") and not store.cv_open(row["user_id"])
                  and stars_price("cv", Decimal("5")) == expected)
@@ -97,29 +101,44 @@ def precheck(bot, query):
 
 def recover_supplier(token):
     offset = 0
+    seen = set()
     # This read checks recent orders before retrying with the original idempotency key.
     for _ in range(3):
         status, data = api.jrk_request("GET", f"/orders?offset={offset}&limit=50")
-        if status != 200:
+        entries = data.get("data")
+        pagination = data.get("pagination", {})
+        if status != 200 or not isinstance(entries, list) or not isinstance(pagination, dict):
             return None, False
-        match = next((entry for entry in data.get("data", []) if entry.get("client_reference") == token), None)
-        if match:
-            return match, True
-        offset = (data.get("pagination") or {}).get("next_offset")
+        if any(not isinstance(entry, dict) for entry in entries):
+            return None, False
+        matches = [entry for entry in entries if entry.get("client_reference") == token]
+        if len(matches) > 1:
+            return None, False
+        if matches:
+            return (matches[0], True) if matches[0].get("id") else (None, False)
+        seen.add(offset)
+        offset = pagination.get("next_offset")
         if offset is None:
-            break
-    return None, True
+            return None, True
+        if type(offset) is not int or offset < 0 or offset in seen:
+            return None, False
+    return None, False
 
 
 def supplier_result(row, supplier):
     oid = row["id"]
     state = supplier.get("status")
+    state = state if isinstance(state, str) else None
     supplier_id = supplier.get("id")
-    if not supplier_id:
+    if (type(supplier_id) not in (str, int) or not supplier_id
+            or (row["supplier_id"] and str(supplier_id) != str(row["supplier_id"]))):
         return store.transition(oid, ("sending", "processing"), "review", reason="supplier_reference_missing")
     delivery = supplier.get("delivery") or {}
+    if not isinstance(delivery, dict) or not isinstance(delivery.get("items", []), list):
+        return store.transition(oid, ("sending", "processing"), "review", supplier_id=supplier_id,
+                                reason="supplier_delivery_invalid")
     instructions = str(delivery.get("instructions") or "")
-    items = delivery.get("items") or []
+    items = delivery.get("items", [])
     output = "\n".join([*(str(item) for item in items), *([instructions] if instructions else [])])
     total = money(supplier.get("total"))
     returned = money(supplier.get("refunded", 0))
@@ -127,10 +146,10 @@ def supplier_result(row, supplier):
     fields = {"supplier_id": supplier_id}
     if state == "completed":
         delivered_quantity = supplier.get("delivered_quantity")
-        partial = (isinstance(delivered_quantity, int) and delivered_quantity < row["quantity"]) or bool(returned)
+        partial = (type(delivered_quantity) is int and delivered_quantity < row["quantity"]) or bool(returned)
         target = "partial" if partial else "delivered"
         fields.update(actual_usd=str(actual) if actual is not None else None, delivery=output,
-                      supplier_quantity=delivered_quantity if isinstance(delivered_quantity, int)
+                      supplier_quantity=delivered_quantity if type(delivered_quantity) is int
                       else (None if partial else row["quantity"]),
                       delivered=None if partial else int(time.time()), reason="partial_delivery" if partial else None)
     elif state in {"refunded", "cancelled", "failed"}:
@@ -150,13 +169,19 @@ def process(oid):
         row = store.order(oid)
         if not row or row["state"] not in {"paid", "sending", "processing"} or row["due"] > int(time.time()):
             return
-        if row["paid"] is None or not row["body"]:
+        if row["paid"] is None:
             return
-        if partner_orders.is_partner(row):
+        body = partner_orders.body_of(row)
+        supplier = body.get("supplier") or "jrk"
+        if not body or supplier not in ("jrk", "gs") or (supplier == "jrk" and not row["supplier_id"]
+                and not body.get("product_id")):
+            store.transition(oid, (row["state"],), "review", reason="supplier_body_invalid")
+            return
+        if supplier == "gs":
             partner_orders.process(row)
             return
         if row["supplier_id"]:
-            status, data = api.jrk_request("GET", f"/orders/{quote(row['supplier_id'], safe='')}")
+            status, data = api.jrk_request("GET", f"/orders/{quote(str(row['supplier_id']), safe='')}")
         else:
             retry = row["state"] == "sending"
             if not store.transition(oid, ("paid", "sending"), "sending", action="submit_supplier"):
@@ -169,11 +194,13 @@ def process(oid):
                 if not checked:
                     store.transition(oid, ("sending",), "review", reason="supplier_reconciliation_unavailable")
                     return
-            body = dict(json.loads(row["body"]), client_reference=row["token"])
+            body = dict(body, client_reference=row["token"])
             status, data = api.jrk_request("POST", "/orders", body,
                                            {"Idempotency-Key": row["token"]})
-        error = data.get("error") or {}
-        details = error.get("details") or {}
+        error = data.get("error")
+        error = error if isinstance(error, dict) else {}
+        details = error.get("details")
+        details = details if isinstance(details, dict) else {}
         supplier = data.get("order") or details.get("order")
         if supplier and isinstance(supplier, dict):
             supplier_result(row, supplier)
