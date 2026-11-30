@@ -470,8 +470,9 @@ class UpgradeTest(unittest.TestCase):
             self.assertEqual(shop_ui.search_results("ar", "٣٠ يوم"), [item])
 
     def test_catalog_backoff_and_local_edits(self):
-        with (patch.object(api, "CACHE", {"en": (0, [{"id": "test", "name": "Test",
-                                                      "smart_cat": "other", "icon": "x"}])}),
+        expired = time.monotonic() - api.CATALOG_TTL - 1
+        cached = [{"id": "test", "name": "Test", "smart_cat": "other", "icon": "x"}]
+        with (patch.object(api, "CACHE", {"en": (expired, cached)}),
               patch.object(api, "RETRY_AFTER", {}),
               patch.object(api, "jrk_request", return_value=(503, {})) as supplier):
             self.assertEqual(len(api.listing_products("en")), 1)

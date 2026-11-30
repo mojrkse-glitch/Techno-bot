@@ -1,11 +1,14 @@
 "use strict";
 
-const app = window.Telegram?.WebApp;
+let app;
+let bridgeState = "loading";
+let sending = false;
 const token = new URLSearchParams(location.search).get("t");
 const form = document.querySelector("form");
 const language = document.querySelector("#language");
 const fields = document.querySelector("#fields");
 const status = document.querySelector("#status");
+const connection = document.querySelector("#connection");
 const back = document.querySelector("#back");
 const submit = document.querySelector("#submit");
 const validToken = /^[A-Za-z0-9_-]{8,32}$/.test(token ?? "");
@@ -109,14 +112,13 @@ function localize() {
   document.querySelector("#language-label").textContent = tr("لغة السيرة", "Résumé language");
   back.textContent = tr("رجوع", "Back");
   submit.textContent = tr("إرسال النموذج", "Submit form");
-  submit.disabled = !validToken || !app?.sendData;
   document.querySelectorAll("[data-ar]").forEach(node => {
     node.textContent = node.dataset[language.value];
   });
   document.querySelectorAll("[name=level] option").forEach(option => {
     option.textContent = levels[language.value][Number(option.value)];
   });
-  status.textContent = submit.disabled ? tr("افتح النموذج من بطاقة الطلب في تيليغرام.", "Open the form from the Telegram order card.") : "";
+  updateConnection();
 }
 
 function values(parent) {
@@ -138,13 +140,62 @@ group("work_experience", "الخبرة", "Work experience", experience, 6);
 group("education", "التعليم", "Education", education, 5);
 group("languages", "اللغات", "Languages", [["language", "اللغة", "Language", 50], level], 6);
 
+function updateConnection() {
+  submit.disabled = !validToken || bridgeState !== "ready" || sending;
+  if (!validToken) {
+    connection.textContent = tr("افتح النموذج من بطاقة الطلب في تيليغرام.", "Open the form from the Telegram order card.");
+  } else if (bridgeState === "loading") {
+    connection.textContent = tr("جارٍ الاتصال بتيليغرام. يمكنك تعبئة الحقول الآن.", "Connecting to Telegram. You can fill in the form now.");
+  } else if (bridgeState === "slow") {
+    connection.textContent = tr("الاتصال بتيليغرام يستغرق وقتًا. يمكنك متابعة التعبئة.",
+                             "Connecting to Telegram is taking longer than expected. You can keep filling in the form.");
+  } else if (bridgeState === "failed") {
+    connection.textContent = tr("تعذّر الاتصال بتيليغرام. أعد فتح النموذج قبل الإرسال.",
+                             "Could not connect to Telegram. Reopen the form before submitting.");
+  } else {
+    connection.textContent = "";
+  }
+}
+
 const close = () => app?.close();
+
+function connectTelegram() {
+  const attach = () => {
+    app = window.Telegram?.WebApp;
+    bridgeState = typeof app?.sendData === "function" ? "ready" : "failed";
+    app?.BackButton?.onClick(close);
+    app?.BackButton?.show();
+    app?.ready();
+    updateConnection();
+  };
+  if (window.Telegram?.WebApp) {
+    attach();
+    return;
+  }
+  const script = element("script");
+  script.src = document.querySelector("#telegram-sdk").href;
+  const slowConnection = window.setTimeout(() => {
+    bridgeState = "slow";
+    updateConnection();
+  }, 6000);
+  script.addEventListener("load", () => {
+    window.clearTimeout(slowConnection);
+    attach();
+  }, { once: true });
+  script.addEventListener("error", () => {
+    window.clearTimeout(slowConnection);
+    bridgeState = "failed";
+    updateConnection();
+  }, { once: true });
+  document.head.append(script);
+}
+
 back.addEventListener("click", close);
-app?.BackButton?.onClick(close);
-app?.BackButton?.show();
-app?.ready();
 language.addEventListener("change", localize);
 localize();
+// Let the WebView finish loading the essential UI even if Telegram's SDK is slow.
+if (document.readyState === "complete") connectTelegram();
+else window.addEventListener("load", connectTelegram, { once: true });
 
 form.addEventListener("submit", event => {
   event.preventDefault();
@@ -169,11 +220,13 @@ form.addEventListener("submit", event => {
     status.textContent = tr("النص طويل. اختصر البيانات قبل إرسالها.", "Shorten the form before submitting.");
     return;
   }
-  submit.disabled = true;
+  sending = true;
+  updateConnection();
   try {
     app.sendData(payload);
   } catch {
+    sending = false;
+    updateConnection();
     status.textContent = tr("تعذّر الإرسال. أعد المحاولة.", "Submission failed. Try again.");
-    submit.disabled = false;
   }
 });

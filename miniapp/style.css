@@ -8,3 +8,5 @@ input, textarea, select, button { font: inherit; padding: .55rem; }
 textarea { resize: vertical; }
 button { cursor: pointer; }
 #status { min-height: 1.25rem; }
+
+#connection:empty{display:none}
