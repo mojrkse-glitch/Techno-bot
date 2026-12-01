@@ -71,16 +71,15 @@ def customer(bot, call, lang, states):
         states.pop(uid, None)
         keys = menu()
         if wallet.enabled():
-            for key, (method, *_rest) in wallet.METHODS.items():
-                if store.settings().get("enable:"+key,"1")!="1": continue
-                keys.add(button(method, f"w_method|{key}"))
+            for item in wallet.active_methods():
+                keys.add(button(item["name"], f"w_method|{item['key']}"))
         keys.add(button(ui_text(lang, "wallet_ui_back_wallet"), "wallet"))
         text = ui_text(lang, "wallet_ui_method_step") if wallet.enabled() else ui_text(lang, "wallet_ui_manual_disabled")
         display(bot, chat, msg, text, keys)
-    elif action == "w_method" and wallet.enabled() and parts[0] in wallet.METHODS:
-        method, currency, _, _, _ = wallet.METHODS[parts[0]]
-        cfg=store.settings()
-        if cfg.get("enable:"+parts[0],"1")!="1":
+    elif action == "w_method" and wallet.enabled() and wallet.method(parts[0]):
+        info = wallet.method(parts[0])
+        method, currency = info["name"], info["currency"]
+        if info["state"] != "active":
             home(bot,chat,msg,uid,lang)
             return
         rate = wallet.rate_for(currency)
@@ -90,7 +89,7 @@ def customer(bot, call, lang, states):
             states.pop(uid, None)
         else:
             states[uid] = {"mode": "topup", "step": "amount", "method": parts[0], "rate": rate, "nonce": token_hex(16)}
-            states[uid]["destination"]=cfg.get("dest:"+parts[0],wallet.METHODS[parts[0]][2])
+            states[uid]["destination"]=info["destination"]
             picks=(5000,10000,25000,50000) if currency=="SYP" else (5,10,25,50)
             keys.row(*(button(str(n),f"quick|{states[uid]['nonce']}|{n}") for n in picks))
             text = ui_text(lang, "wallet_ui_amount_step", method=method, currency_display=currency_name(lang, currency), currency=currency)
@@ -116,10 +115,18 @@ def customer(bot, call, lang, states):
             display(bot, chat, msg, text, menu(button(ui_text(lang, "wallet_ui_back_requests"), "w_list|0")))
 
 
+def method_name(row):
+    """اسم الوسيلة كما سُجّل وقت الطلب، وإلا الاسم الحالي (للطلبات المسجّلة قبل حفظ اللقطة)."""
+    if row["method_name"]:
+        return row["method_name"]
+    info = wallet.method(row["method"])
+    return info["name"] if info else row["method"]
+
+
 def summary(row, lang):
     state = STATUS["ar" if lang == "ar" else "en"][row["state"]]
     amount = number(row["amount"])
-    method = wallet.METHODS[row["method"]][0]
+    method = method_name(row)
     credit = Decimal(row["credit"])
     reference = escape(row["reference"])
     text = ui_text(lang, "wallet_ui_request_summary", id=row['id'], method=method, amount=amount, currency=row['currency'], credit=credit, reference=reference, state=state)
@@ -133,12 +140,15 @@ def collect(bot, message, lang, state, states):
     if not wallet.enabled():
         return
     uid = message.from_user.id
-    method, currency, dest, ar_ref, en_ref = wallet.METHODS[state["method"]]
-    dest=state.get("destination",dest)
+    info = wallet.method(state["method"])
+    if info is None:
+        states.pop(uid, None)
+        return
+    method, currency, ar_ref, en_ref = info["name"], info["currency"], info["ar_ref"], info["en_ref"]
+    dest=state.get("destination",info["destination"])
     raw = (message.text or "").strip()
     if state["step"] == "amount":
-        cfg=store.settings()
-        if cfg.get("enable:"+state["method"],"1")!="1" or dest!=cfg.get("dest:"+state["method"],wallet.METHODS[state["method"]][2]):
+        if info["state"] != "active" or dest != info["destination"]:
             states.pop(uid,None)
             bot.send_message(uid,ui_text(lang, "wallet_ui_destination_changed"),reply_markup=menu(button("💳","w_methods")))
             return
@@ -162,6 +172,8 @@ def collect(bot, message, lang, state, states):
         if currency == "USDT":
             text += ui_text(lang, "wallet_ui_txid_help")
             text += ui_text(lang, "wallet_ui_net_warning")
+        if info["instructions"]:
+            text += "\n\n" + escape(info["instructions"])
         keys = menu(types.InlineKeyboardButton(ui_text(lang, "wallet_ui_copy_destination"),
                                                copy_text=types.CopyTextButton(dest)),
                     button(ui_text(lang, "wallet_ui_back_wallet"), "wallet"))
@@ -169,12 +181,15 @@ def collect(bot, message, lang, state, states):
         return
     row, outcome = wallet.submit(uid, state["method"], state["amount"], state["rate"], raw, state["nonce"],destination_snapshot=dest)
     if outcome == "invalid_reference":
-        if currency == "USDT":
+        if info["rule"] == "usdt":
             hint = ui_text(lang, "wallet_ui_invalid_txid")
-        elif state["method"] == "syriatel":
+        elif info["rule"] == "syriatel":
             hint = ui_text(lang, "wallet_ui_invalid_syriatel")
-        else:
+        elif info["rule"] == "sham":
             hint = ui_text(lang, "wallet_ui_invalid_sham")
+        else:
+            hint = ("رقم العملية غير صالح لهذه الوسيلة. راجع الإيصال وأعد الإرسال." if lang == "ar"
+                    else "The reference is not valid for this method. Check your receipt and resend.")
         bot.send_message(uid, f"<blockquote>⚠️ {hint}</blockquote>")
         return
     if row is None:
@@ -213,7 +228,7 @@ def admin_callback(panel, bot, call, view, action, args):
         records = wallet.rows(page=page, pending=pending)
         keys = panel.menu(panel.button("قيد المراجعة", "w_queue|0|1"), panel.button("كل الطلبات", "w_queue|0|0"))
         for row in records[:8]:
-            keys.add(panel.button(f"#{row['id']} · {wallet.METHODS[row['method']][0]} · {STATUS['ar'][row['state']]}",
+            keys.add(panel.button(f"#{row['id']} · {method_name(row)} · {STATUS['ar'][row['state']]}",
                                   f"w_card|{row['id']}"))
         if page:
             keys.add(panel.button("⬅️", f"w_queue|{page - 1}|{int(pending)}"))

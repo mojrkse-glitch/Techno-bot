@@ -16,7 +16,8 @@ import design_studio as design
 import wallet
 import broadcast
 from platform_db import rows,write
-from shop_ui import button,menu,render
+from shop_ui import button,menu,render,label
+from telebot import types
 from notifications import report
 
 PROMPTS={
@@ -39,22 +40,56 @@ def callback(bot,uid,msg,data,states):
     def show(text,*keys): render(bot,uid,msg,text,menu(*keys,button("⬅️ إدارة المتجر","op|home")))
     if act=="home":
         states.pop(uid,None)
-        keys=[button("🎨 طلبات صمّملي","ds|queue"),button("💬 تذاكر الدعم","op|tickets"),button("📦 متابعة الطلبات","op|orders")]
         if uid==ADMIN_ID:
-            keys.extend(button(label,"op|"+action) for label,action in [
-                ("🎨 إعدادات الخدمات","design"),("💳 وسائل الشحن","methods"),("🎟 إنشاء كوبون","coupon"),("🎁 الولاء والإحالات","rule"),
-                ("📣 حملة","campaign"),("👥 فريق الدعم","team"),("🏷 عروض وبطاقات","metadata"),("📊 ملخص يومي","report"),
-                ("📥 تصدير CSV","export"),("💾 نسخة SQLite","backup")])
-            keys.append(button("لوحة الإدارة","adm|home"))
-        render(bot,uid,msg,"🛡 إدارة المتجر",menu(*keys,button("🏠","main")))
+            # لوحة الأدمن: أزرار مرتبطة بصفين وأقسام واضحة. تذاكر الدعم وفريق الدعم وطلبات CV السابقة لم تعد تظهر هنا.
+            labeled=[("🎨 طلبات صمّملي","ds|queue"),("📦 متابعة الطلبات","op|orders"),
+                     ("🎨 إعدادات الخدمات","op|design"),("💳 وسائل الشحن","adm|pm|list"),
+                     ("🎟 إنشاء كوبون","adm|wz|start|coupon"),("📣 إدارة حملة","adm|wz|start|campaign"),
+                     ("🎁 الولاء والإحالات","op|rule"),("🏷 عروض وبطاقات","op|metadata"),
+                     ("📊 ملخص يومي","op|report"),("📥 تصدير CSV","op|export"),
+                     ("💾 نسخة SQLite","op|backup"),("🛡 لوحة الإدارة","adm|home")]
+            keyboard=types.InlineKeyboardMarkup(row_width=2)
+            keyboard.add(*(button(label,data) for label,data in labeled),row_width=2)
+            keyboard.row(button("🏠 واجهة العميل","main"))
+            render(bot,uid,msg,"🛠 <b>إدارة المتجر</b>",keyboard)
+        else:
+            keys=[button("🎨 طلبات صمّملي","ds|queue"),button("💬 تذاكر الدعم","op|tickets"),button("📦 متابعة الطلبات","op|orders")]
+            render(bot,uid,msg,"🛡 إدارة المتجر",menu(*keys,button("🏠","main")))
         return
     if act in ("orders","tickets"):
-        page=int(arg or 0)
-        items=rows("SELECT id AS oid,state AS label FROM checkout_orders ORDER BY id DESC LIMIT 9 OFFSET ?" if act=="orders" else "SELECT order_id AS oid,status AS label FROM support_tickets ORDER BY updated DESC LIMIT 9 OFFSET ?",(page*8,))
-        keys=[button(f"#{r['oid']} · {r['label']}",f"x|ticket|{r['oid']}") for r in items[:8]]
-        if page: keys.append(button("◀",f"op|{act}|{page-1}"))
-        if len(items)>8: keys.append(button("▶",f"op|{act}|{page+1}"))
-        show("📦 سجل المتابعة",*keys)
+        page=max(0,int(arg or 0))
+        is_admin=uid==ADMIN_ID
+        if act=="orders":
+            items=rows("""SELECT o.id AS oid,o.state AS label,t.status AS tstatus FROM checkout_orders o
+                LEFT JOIN support_tickets t ON t.order_id=o.id
+                ORDER BY (t.status IS NOT NULL AND t.status!='closed') DESC,o.id DESC LIMIT 9 OFFSET ?""",(page*8,))
+        else:
+            items=rows("SELECT order_id AS oid,status AS tstatus,status AS label FROM support_tickets ORDER BY updated DESC LIMIT 9 OFFSET ?",(page*8,))
+        keys=[]
+        for r in items[:8]:
+            mark="  💬 تذكرة مفتوحة" if r["tstatus"] and r["tstatus"]!="closed" else ""
+            # الأدمن يفتح بطاقة الطلب نفسها (فيها إغلاق التذكرة عند فتحها فقط)، والموظف يفتح شاشة التذكرة
+            keys.append(button(f"#{r['oid']} · {label('ar',r['label']) if act=='orders' else r['label']}{mark}",
+                               f"adm|opview|{r['oid']}" if is_admin else f"x|ticket|{r['oid']}"))
+        nav_keys=[]
+        if page: nav_keys.append(button("⬅️ السابق",f"op|{act}|{page-1}"))
+        if len(items)>8: nav_keys.append(button("التالي ➡️",f"op|{act}|{page+1}"))
+        markup=menu(*keys)
+        if nav_keys: markup.row(*nav_keys)
+        markup.row(button("⬅️ إدارة المتجر","op|home"),button("🔄 تحديث",f"op|{act}|{page}"))
+        title="📦 متابعة الطلبات" if act=="orders" else "💬 التذاكر"
+        render(bot,uid,msg,title+("" if items else "\nلا توجد عناصر للعرض."),markup)
+        return
+    if act in ("coupon","campaign"):
+        if uid!=ADMIN_ID: return
+        show("استُبدل هذا الإدخال بمعالج خطوة بخطوة مع معاينة قبل التنفيذ.",
+             button("ابدأ المعالج","adm|wz|start|"+act))
+        return
+    if act=="team":
+        if uid!=ADMIN_ID: return
+        # الزر أُزيل من واجهة الأدمن. المسار يبقى لمن يضيف موظفاً عبر أمر نصي سابق.
+        states[uid]={"mode":"operation","action":act,"arg":arg}
+        show(PROMPTS[act])
         return
     if uid!=ADMIN_ID: return
     cfg=store.settings()
@@ -66,11 +101,7 @@ def callback(bot,uid,msg,data,states):
                 keys.append(button("✏️ "+v[0],"op|brief|"+k))
         show("🎨 اضغط على الخدمة لتغيير حالتها، أو على القلم لتعديل التعليمات.",*keys)
     elif act=="methods":
-        keys=[]
-        for k,(name,_,dest,*_) in wallet.METHODS.items():
-            keys.extend([button(("🟢 " if cfg.get("enable:"+k,"1")=="1" else "⏸ ")+name,"op|toggle_method|"+k),
-                         button("✏️ "+cfg.get("dest:"+k,dest),"op|destination|"+k)])
-        show("💳 وسائل الشحن",*keys)
+        show("💳 انتقلت إدارة وسائل الشحن إلى شاشة جديدة فيها إضافة وتعديل وأرشفة.",button("💳 وسائل الشحن","adm|pm|list"))
     elif act=="toggle_design" and arg in design.SERVICES:
         store.set_setting("design_on:"+arg,int(not design.active(arg)),uid)
         callback(bot,uid,msg,"op|design",states)
@@ -191,9 +222,9 @@ def apply(bot,uid,act,arg,text,photo,key):
         with db.transaction(write=True) as c:
             r=c.execute("SELECT balance FROM users WHERE user_id=?",(int(arg),)).fetchone()
             if not r or Decimal(r[0])+value<0 or value==0: raise ValueError()
-            if c.execute("SELECT 1 FROM checkout_events WHERE action=? AND detail=?",("adjust:"+key,reason)).fetchone(): return
+            if c.execute("SELECT 1 FROM checkout_events WHERE action=?",("adjust:"+key,)).fetchone(): return
             balance=db.change_balance(c,int(arg),value)
-            store.audit(c,"adjust:"+key,uid,old=r[0],new=str(balance),detail=reason)
+            store.audit(c,"adjust:"+key,uid,old=r[0],new=str(balance),detail=f"user:{int(arg)} {reason}"[:500])
         bot.send_message(int(arg),f"💳 {value:+} USD · {escape(reason)}")
     elif act=="dm": bot.send_message(int(arg),"💬 "+escape(text))
     elif act=="campaign":

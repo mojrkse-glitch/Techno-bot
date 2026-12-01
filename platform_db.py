@@ -41,7 +41,7 @@ def init(c):
     cv_intake.init(c)
     cv_delivery.init(c)
     for table, name, definition in [
-        ("campaigns","confirmation","TEXT"),("users","is_banned","INTEGER DEFAULT 0"),("users","joined_at","INTEGER"),
+        ("campaigns","confirmation","TEXT"),("campaigns","title","TEXT"),("campaigns","send_at","INTEGER"),("users","is_banned","INTEGER DEFAULT 0"),("users","joined_at","INTEGER"),
         ("checkout_orders","discount_base_stars","INTEGER"),("checkout_orders","sale_usd","TEXT"),
     ]:
         if name not in {r[1] for r in c.execute(f"PRAGMA table_info({table})")}:
