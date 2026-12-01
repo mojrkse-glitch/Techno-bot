@@ -27,7 +27,7 @@ node --check miniapp/form.js
 
 ### تجديد توكن Canva تلقائياً
 
-فوّض حساب Canva صاحب التصميم عبر OAuth مع صلاحيتَي `design:content:read` و`design:content:write`. استخدم قيمة `refresh_token` من نتيجة تبادل كود التفويض واضبطها في أسرار البوت باسم `CANVA_REFRESH_TOKEN` مع `CANVA_CLIENT_ID` و`CANVA_CLIENT_SECRET`. المرجع هو [دليل مصادقة Canva](https://www.canva.dev/docs/apps/rest-apis/authentication/).
+فوّض حساب Canva صاحب التصميم عبر OAuth مع صلاحيات `design:content:read` و`design:content:write` و`design:meta:read`. يتطلب استعلام [نتيجة مهمة التعبئة](https://www.canva.dev/docs/apps/rest-apis/reference/autofills/get-design-autofill-job/) صلاحية `design:meta:read`. إذا ظهر `missing_scope` في مرحلة «Canva · انتظار التصميم»، أضف هذه الصلاحية إلى طلب OAuth وأعد التفويض بالحساب نفسه. استخدم قيمة `refresh_token` من نتيجة تبادل كود التفويض واضبطها في أسرار البوت باسم `CANVA_REFRESH_TOKEN` مع `CANVA_CLIENT_ID` و`CANVA_CLIENT_SECRET`. المرجع هو [دليل مصادقة Canva](https://www.canva.dev/docs/apps/rest-apis/authentication/).
 
 بعد نشر كود الدالة والبوت المحدّثين، اضبط `TEC_CANVA_USE_BOT_TOKEN=1` في أسرار Supabase. بهذه الوضعية يجدد البوت التوكن على استضافة Linux، ويرسل Access Token قصير العمر مع الطلب الموثّق إلى الدالة. احتفظ بمجلد `.cv-private/` بجانب `store.db` على وسيط تخزين دائم، وضعه ضمن النسخ الخاصة المشفرة فقط. يحمل الملف داخله آخر زوج توكنات، وقد تصبح القيمة الأولية في الإعدادات مستهلكة بعد أول تجديد. شغّل نسخة واحدة من البوت على نفس ملفات الحالة. عند ظهور Canva OAuth HTTP 400 أو 401، راجع إعدادات التطبيق وأعد تفويض الحساب إذا انتهت صلاحية refresh token أو رُفض. ضع قيمة التفويض الجديدة في الاستضافة وأعد التشغيل ثم استأنف الطلب من الأدمن.
 
