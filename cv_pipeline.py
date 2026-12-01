@@ -419,7 +419,7 @@ def failure_detail(stage, error):
                 if body.get("message") == "Calling user was not the creator of the autofill job":
                     return "Canva · HTTP 403 · حساب التفويض ليس منشئ مهمة التعبئة"
                 code = body.get("code")
-                if code in ("permission_denied", "insufficient_scope", "forbidden"):
+                if code in ("missing_scope", "permission_denied", "insufficient_scope", "forbidden"):
                     return f"Canva · HTTP 403 · {code}"
         return f"{provider} · HTTP {response.status_code}"
     if isinstance(error, requests.RequestException):
