@@ -1,0 +1,6 @@
+{
+  "name": "techno-cv-31",
+  "main": "dist/techno-cv-worker.js",
+  "compatibility_date": "2026-11-29",
+  "workers_dev": true
+}
