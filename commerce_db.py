@@ -264,6 +264,7 @@ def orders(query="", scope="all", page=0, uid=None, days=0):
     references = (by_id, query, query, query)
     indexes = {
         "all": "", "review": " AND state IN ('review','partial','manual','failed')",
+        "processing": " AND state IN ('paid','sending','processing')",
         "active": " AND state IN ('paid','sending','processing','review','manual','partial','failed')",
         "refund": " AND state IN ('refund_requested','refunding','refund_unknown')",
         "cv": " AND product_id='cv'",
@@ -312,6 +313,46 @@ def ticket(oid, uid, message, category):
 def get_ticket(oid):
     with transaction() as conn:
         return conn.execute("SELECT * FROM support_tickets WHERE order_id=?", (oid,)).fetchone()
+
+
+def close_ticket(oid, actor):
+    """يغلق تذكرة الطلب. يرجع closed أو already أو none (لا توجد تذكرة)، فلا يلتبس الضغط على زر قديم."""
+    with transaction(write=True) as conn:
+        row = conn.execute("SELECT status FROM support_tickets WHERE order_id=?", (oid,)).fetchone()
+        if not row:
+            return "none"
+        if row["status"] == "closed":
+            return "already"
+        conn.execute("UPDATE support_tickets SET status='closed',updated=? WHERE order_id=? AND status!='closed'",
+                     (int(time.time()), oid))
+        audit(conn, "ticket_closed", actor, oid, old=row["status"], new="closed")
+        return "closed"
+
+
+def refund_cv_wallet(oid, actor, note=""):
+    """استرداد فوري لطلب CV مفتوح مدفوع من المحفظة: تحديث الطلب والرصيد والسجل في معاملة واحدة.
+
+    يرجع (النتيجة, المبلغ): ok | already | blocked | ineligible.
+    الضغط المزدوج أو إعادة المحاولة يصل إلى already لأن حالة الطلب تُفحص داخل المعاملة نفسها (BEGIN IMMEDIATE).
+    """
+    with transaction(write=True) as conn:
+        row = conn.execute("SELECT * FROM checkout_orders WHERE id=?", (oid,)).fetchone()
+        if not row or row["product_id"] != "cv" or row["wallet_amount"] is None or row["paid"] is None:
+            return "ineligible", None
+        if row["state"] == "refunded":
+            return "already", None
+        if row["state"] not in ("cv_details", "cv_work"):
+            return "ineligible", None
+        delivery = conn.execute("SELECT state FROM cv_deliveries WHERE order_id=?", (oid,)).fetchone()
+        if delivery and delivery["state"] in ("sending", "uncertain", "sent"):
+            return "blocked", None
+        amount = Decimal(row["wallet_amount"])
+        now = int(time.time())
+        change_balance(conn, row["user_id"], amount)
+        conn.execute("UPDATE checkout_orders SET state='refunded',updated=?,refunded=?,reason=? WHERE id=?",
+                     (now, now, ("cv_wallet_refund: " + note)[:200] if note else "cv_wallet_refund", oid))
+        audit(conn, "cv_wallet_refund", actor, oid, row["state"], "refunded", note[:500] if note else None)
+        return "ok", amount
 
 
 def open_tickets(page):

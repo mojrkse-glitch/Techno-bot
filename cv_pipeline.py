@@ -443,6 +443,17 @@ def failure_detail(stage, error):
                 if type(status) is int and status in {400, 401, 403, 404, 422, 429}:
                     detail += f" · Canva HTTP {status}"
                 return f"{provider} · HTTP {response.status_code}{detail}"
+        if stage == "design" and path.startswith("/rest/v1/autofills/") and response.status_code == 403:
+            try:
+                body = response.json()
+            except ValueError:
+                body = {}
+            if isinstance(body, dict):
+                if body.get("message") == "Calling user was not the creator of the autofill job":
+                    return "Canva · HTTP 403 · حساب التفويض ليس منشئ مهمة التعبئة"
+                code = body.get("code")
+                if code in ("permission_denied", "insufficient_scope", "forbidden"):
+                    return f"Canva · HTTP 403 · {code}"
         return f"{provider} · HTTP {response.status_code}"
     if isinstance(error, requests.RequestException):
         return f"{provider} · اتصال أو مهلة"

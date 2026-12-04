@@ -3,6 +3,7 @@ from datetime import timedelta
 from decimal import Decimal
 from html import escape
 import re
+import threading
 import time
 
 import api
@@ -18,8 +19,46 @@ import cv_pipeline
 import suppliers
 from shop_ui import date, label
 
-SCOPES = {"all": "الطلبات", "active": "مدفوعة قيد المعالجة", "review": "المراجعة", "refund": "الاستردادات",
-          "cv": "السيرة الذاتية", "cvopen": "طلبات السيرة المفتوحة", "invoice": "بانتظار الدفع", "completed": "المسلّمة"}
+SCOPES = {"review": "بحاجة لمراجعة", "processing": "قيد التنفيذ", "cvopen": "طلبات CV مفتوحة",
+          "completed": "مسلّمة", "refund": "استردادات", "all": "كل الطلبات",
+          # مفاتيح قديمة تبقى لتعمل الأزرار القديمة
+          "active": "مدفوعة قيد المعالجة", "cv": "السيرة الذاتية", "invoice": "بانتظار الدفع"}
+PRIMARY_SCOPES = ("review", "processing", "cvopen", "completed", "refund")
+SCOPE_HINTS = {
+    "review": "طلبات تحتاج قراراً منك (مراجعة، معالجة يدوية، تسليم جزئي، أو فشل).",
+    "processing": "مدفوعة ويتابعها البوت مع المورد. لا يلزمك إجراء إلا إذا تأخرت.",
+    "cvopen": "طلبات سيرة ذاتية مدفوعة لم تُسلَّم بعد.",
+    "completed": "طلبات تم تسليمها للعميل.",
+    "refund": "استردادات مطلوبة أو قيد التنفيذ أو تحتاج تحققاً.",
+}
+STATE_HINTS = {
+    "review": "الإجراء المطلوب: راجع الطلب ثم أسنده للمعالجة اليدوية أو اعتمد إعادة المطابقة.",
+    "manual": "الإجراء المطلوب: عالج الطلب يدوياً ثم أعد المطابقة أو أغلقه.",
+    "partial": "الإجراء المطلوب: راجع التسليم الجزئي وأغلقه مع سبب القرار.",
+    "failed": "الإجراء المطلوب: اطلب استرداداً أو أعد المحاولة بعد المراجعة.",
+    "paid": "لا يلزم إجراء: البوت سيرسله للمورد.",
+    "sending": "لا يلزم إجراء: قيد الإرسال للمورد.",
+    "processing": "لا يلزم إجراء: عند المورد. يمكنك إعادة الفحص.",
+    "cv_details": "بانتظار بيانات السيرة من العميل أو مراجعتك.",
+    "cv_work": "السيرة قيد الإعداد. أرسل الملف عند الجاهزية.",
+    "refund_requested": "الإجراء المطلوب: نفّذ الاسترداد.",
+    "refunding": "الاسترداد قيد التنفيذ.", "refund_unknown": "الإجراء المطلوب: طابق الاسترداد مع سجل تيليغرام.",
+    "delivered": "مكتمل.", "refunded": "تم الاسترداد.", "invoice": "بانتظار دفع العميل.",
+}
+_CTX = threading.local()
+
+
+def bind(view):
+    """يربط جلسة الأدمن الحالية، فتعرف البطاقة نطاق القائمة والصفحة للرجوع إليهما."""
+    _CTX.view = view
+
+
+def context():
+    view = getattr(_CTX, "view", None) or {}
+    ctx = view.get("ops_ctx")
+    return ctx if isinstance(ctx, (list, tuple)) and len(ctx) == 3 else None
+
+
 PERIODS = (0, 1, 7, 30)
 FIELDS = {
     "description": "الوصف", "duration": "المدة", "region": "البلد", "device": "الجهاز",
@@ -44,31 +83,42 @@ def overview():
         "active": sum(row["state"] in {"paid", "sending", "processing", "review", "manual", "partial", "failed"} for row in paid),
         "review": sum(row["state"] in {"review", "manual", "partial", "failed"} for row in rows),
         "refund": sum(row["state"] in {"refund_requested", "refunding", "refund_unknown"} for row in rows),
+        "processing": sum(row["state"] in {"paid", "sending", "processing"} for row in paid),
+        "delivered": sum(row["state"] == "delivered" for row in rows),
         "cv": sum(row["state"] in {"cv_details", "cv_work"} for row in rows),
     }
 
 
 def listing(panel, bot, chat, msg, scope, days, page, query):
     rows = store.orders(query, scope, page, days=days)
-    menu = panel.menu(panel.button("🔎 بحث بمعرّف أو مرجع", f"opask|search|{scope}|{days}"))
+    menu = panel.menu()
+    # أقسام الفرز بصفين لتناسب الموبايل، والقسم الحالي معلَّم
+    menu.add(*(panel.button(("● " if key == scope else "") + SCOPES[key], f"ops|{key}|{days}|0")
+               for key in PRIMARY_SCOPES), row_width=2)
+    menu.add(panel.button("🔎 بحث برقم الطلب أو معرّف العميل", f"opask|search|{scope}|{days}"))
     for row in rows[:8]:
-        menu.add(panel.button(f"#{row['id']} · {row['name'][:30]} · {label('ar', row['state'])}", f"opview|{row['id']}"))
+        menu.add(panel.button(f"#{row['id']} · {row['name'][:28]} · {label('ar', row['state'])}", f"opview|{row['id']}"))
     panel.add_pages(menu, page, len(rows) > 8, f"ops|{scope}|{days}")
     menu.row(*(panel.button(f"{n} يوم" if n else "الكل", f"ops|{scope}|{n}|0") for n in PERIODS))
     if query:
-        menu.add(panel.button("مسح البحث", f"opclear|{scope}|{days}|0"))
-    menu.add(panel.button("⬅️ اللوحة", "home"))
-    text = f"<b>{SCOPES[scope]}</b>" + (f" · {days} يوم" if days else "")
+        menu.add(panel.button("✖️ مسح البحث", f"opclear|{scope}|{days}|0"))
+    menu.row(panel.button("⬅️ الطلبات", "hub|orders"), panel.button("🔄 تحديث", f"ops|{scope}|{days}|{page}"))
+    text = f"<b>📦 {SCOPES[scope]}</b>" + (f" · {days} يوم" if days else "") + (f" · صفحة {page + 1}" if page else "")
+    if SCOPE_HINTS.get(scope):
+        text += f"\n{SCOPE_HINTS[scope]}"
     if query:
         text += f"\nالبحث: {escape(query)}"
     if not rows:
-        text += "\nلا توجد نتائج."
+        text += "\nلا توجد طلبات في هذا القسم." if not query else "\nلا توجد نتائج مطابقة."
     panel.screen(bot, chat, msg, text, menu)
 
 
 def card(panel, bot, chat, msg, oid, note=""):
     row = store.order(oid)
-    menu = panel.menu(panel.button("⬅️ الطلبات", "ops|all|0|0"), panel.button("🔄 تحديث البطاقة", f"opview|{oid}"))
+    ctx = context()
+    menu = panel.menu()
+    menu.row(panel.button("⬅️ الطلبات", "ops|" + "|".join(map(str, ctx)) if ctx else "hub|orders"),
+             panel.button("🔄 تحديث", f"opview|{oid}"))
     if not row:
         panel.screen(bot, chat, msg, "الطلب غير موجود.", menu)
         return
@@ -146,6 +196,8 @@ def card(panel, bot, chat, msg, oid, note=""):
             f"مرجع {suppliers.supplier_name(row['body'])}: <code>{escape(row['supplier_id'] or '—')}</code>\n"
             f"عرض المورد: {escape(row['quote_usd'] or '—')} USD · الفعلي: {escape(row['actual_usd'] or '—')} USD\n"
             f"سبب الحالة: {escape(row['reason'] or '—')}")
+    if STATE_HINTS.get(status):
+        text += f"\n💡 {STATE_HINTS[status]}"
     text += pipeline_text
     if delivery:
         text += f"\n📎 ملف السيرة: {cv_delivery.LABELS.get(delivery['state'], delivery['state'])}"
@@ -165,8 +217,15 @@ def card(panel, bot, chat, msg, oid, note=""):
             actions.append("cvwork")
         if status == "cv_work":
             actions.append("cvsend")
-        if status in {"cv_details", "cv_work", "failed"} or row["reason"] == "unapproved_invoice":
-            if not delivery or delivery["state"] not in {"sending", "uncertain", "sent"}:
+        blocked = bool(delivery and delivery["state"] in {"sending", "uncertain", "sent"})
+        if row["product_id"] == "cv" and wallet_paid and status in cv_delivery.OPEN_STATES:
+            if not blocked:
+                menu.row(panel.button("↩️ إرجاع الرصيد", f"cvrefund|{oid}"),
+                         panel.button("↩️ إرجاع مع ملاحظة", f"opask|cvrefund|{oid}"))
+            else:
+                text += "\n⛔ الاسترداد موقوف: إرسال ملف السيرة قيد التنفيذ أو غير مؤكد أو تم."
+        elif status in {"cv_details", "cv_work", "failed"} or row["reason"] == "unapproved_invoice":
+            if not blocked:
                 actions.append("refund")
         if status == "refund_requested":
             actions.append("sendrefund")
@@ -180,12 +239,17 @@ def card(panel, bot, chat, msg, oid, note=""):
         action_text = ({"refund": "طلب إعادة الرصيد للمحفظة", "sendrefund": "إعادة الرصيد للمحفظة"}.get(action, TRANSITIONS[action])
                        if wallet_paid else TRANSITIONS[action])
         menu.add(panel.button(action_text, f"opconfirm|{action}|{oid}"))
-    menu.add(panel.button("إضافة ملاحظة", f"opask|note|{oid}"), panel.button("ملف المستخدم", f"user|{row['user_id']}"))
+    menu.row(panel.button("📝 كتابة ملاحظة", f"opask|note|{oid}"), panel.button("👤 ملف العميل", f"user|{row['user_id']}"))
     if ticket:
         text += f"\n\n💬 <b>تذكرة الدعم</b> · {ticket['status']}\n{escape((ticket['message'] or '')[:350])}"
         if ticket["reply"]:
             text += f"\nالرد: {escape(ticket['reply'][:250])}"
-        menu.add(panel.button("✉️ رد على التذكرة", f"opask|reply|{oid}"))
+        if ticket["status"] != "closed":
+            menu.row(panel.button("✉️ رد على التذكرة", f"opask|reply|{oid}"),
+                     panel.button("✅ إغلاق التذكرة", f"tkclose|{oid}"))
+        else:
+            text += "\n🔒 التذكرة مغلقة."
+            menu.add(panel.button("✉️ رد (يعيد فتحها)", f"opask|reply|{oid}"))
     if note:
         text += f"\n\n{escape(note)}"
     history = store.events(oid, 6)
@@ -230,18 +294,20 @@ def finance(panel, bot, chat, msg, days):
             f"مدفوعات بلا مطابقة: {unmatched} · طلبات النظام السابق: {legacy}\n"
             f"هامش مساهمة الطلبات ذات التسوية والتكلفة المثبتتين: {f'{profit:.2f} USD' if settled else '—'}"
             f" · عددها {len(settled)}\nالفترة مبنية على تاريخ إنشاء الطلب.\n\n<b>الأعلى تسليماً</b>\n{top}")
-    menu = panel.menu(panel.button("⬅️ اللوحة", "home"))
+    menu = panel.menu()
     menu.row(*(panel.button(f"{n} يوم" if n else "الكل", f"finance|{n}") for n in PERIODS))
+    menu.row(panel.button("⬅️ الإحصائيات والمالية", "hub|finance"), panel.button("🔄 تحديث", f"finance|{days}"))
     panel.screen(bot, chat, msg, text, menu)
 
 
 def tickets(panel, bot, chat, msg, page):
     rows = store.open_tickets(page)
-    menu = panel.menu(panel.button("⬅️ اللوحة", "home"))
+    menu = panel.menu()
     for row in rows[:8]:
         menu.add(panel.button(f"#{row['order_id']} · {row['user_id']} · {row['category']}",
                               f"opview|{row['order_id']}"))
     panel.add_pages(menu, page, len(rows) > 8, "tickets")
+    menu.add(panel.button("⬅️ اللوحة", "home"))
     panel.screen(bot, chat, msg, "<b>💬 تذاكر مفتوحة</b>" + ("\nلا توجد تذاكر." if not rows else ""), menu)
 
 
@@ -252,7 +318,7 @@ def audit_log(panel, bot, chat, msg):
         lines.append(f"{date(row['at'])} · {row['actor'] or '—'} · {escape(row['action'])}\n"
                      f"{escape(str(row['detail'] or row['order_id'] or '—')[:75])} · {escape(change)}")
     panel.screen(bot, chat, msg, "<b>سجل الإدارة والتشغيل</b>\n\n" + ("\n\n".join(lines) or "—"),
-                 panel.menu(panel.button("⬅️ اللوحة", "home")))
+                 panel.menu(panel.button("⬅️ الإحصائيات والمالية", "hub|finance")))
 
 
 def catalog_card(panel, bot, chat, msg, pid):
@@ -280,20 +346,32 @@ def payment_settings(panel, bot, chat, msg):
                  "أدخل قيمة مبنية على التسوية المتوقعة وحدّد سعر كل منتج يدوياً عند الحاجة.",
                  panel.menu(panel.button("تعديل قيمة النجمة", "opask|rate"),
                             panel.button("تعديل سعر السيرة", "opask|stars|cv"),
-                            panel.button("تفاصيل باقة السيرة", "opcatalog|cv"), panel.button("⬅️ اللوحة", "home")))
+                            panel.button("تفاصيل باقة السيرة", "opcatalog|cv"), panel.button("⬅️ التسعير والكتالوج", "hub|pricing")))
 
 
 def callback(panel, bot, call, view, action, args):
     uid, chat, msg = call.from_user.id, call.message.chat.id, call.message.message_id
     if action in {"ops", "opclear"}:
         scope, days, page = args
+        if scope not in SCOPES:
+            return panel.screen(bot, chat, msg, "هذا الزر قديم. افتح الطلبات من اللوحة.",
+                                panel.menu(panel.button("⬅️ الطلبات", "hub|orders")))
         if action == "opclear":
             view.pop("order_query", None)
+        view["ops_ctx"] = [scope, int(days), int(page)]
         listing(panel, bot, chat, msg, scope, int(days), int(page), view.get("order_query", ""))
     elif action in {"opview", "oprefresh"}:
         if action == "oprefresh":
             checkout.process(int(args[0]))
         card(panel, bot, chat, msg, int(args[0]))
+    elif action == "tkclose":
+        oid = int(args[0])
+        result = store.close_ticket(oid, uid)
+        note = {"closed": "✅ أُغلقت التذكرة.", "already": "ℹ️ التذكرة مغلقة مسبقاً. لم يتغير شيء.",
+                "none": "لا توجد تذكرة لهذا الطلب."}[result]
+        card(panel, bot, chat, msg, oid, note)
+    elif action == "cvrefund":
+        refund_cv(panel, bot, chat, msg, uid, int(args[0]), "")
     elif action == "oppaycheck":
         oid = int(args[0])
         confirmed = checkout.reconcile_payment(bot, oid)
@@ -351,8 +429,12 @@ def callback(panel, bot, call, view, action, args):
                 "settle": "أرسل صافي التسوية الفعلي بالدولار ثم مرجعها، مثال 12.50 REF-123.",
                 "stars": "أرسل عدد النجوم الصحيح للوحدة أو - لتطبيق التسعير المشتق.",
                 "rate": "أرسل صافي USD التقديري لكل نجمة أو - لإلغاء التسعير المشتق.",
+                "cvrefund": "أرسل الملاحظة. سيُرجَع المبلغ إلى محفظة العميل فور إرسالها بلا شاشة تأكيد.",
             }[key]
-        panel.screen(bot, chat, msg, prompt, panel.menu(panel.button("إلغاء", "home")))
+        ctx = context()
+        panel.screen(bot, chat, msg, prompt, panel.menu(panel.button(
+            "⬅️ إلغاء", ("ops|" + "|".join(map(str, ctx))) if ctx and key == "search" else
+            f"opview|{args[-1]}" if key in {"note", "reply", "cvrefund", "settle"} else "home")))
 
 
 def text_input(panel, bot, message, view):
@@ -364,9 +446,14 @@ def text_input(panel, bot, message, view):
     if not value or len(value) > (1500 if kind == "meta" and op[2] == "description" else 500):
         bot.send_message(chat, "القيمة المطلوبة ناقصة أو أطول من الحد.")
         return
+    if kind == "cvrefund":
+        view.pop("action", None)
+        refund_cv(panel, bot, chat, None, uid, int(op[1]), value)
+        return
     if kind == "search":
         view.pop("action", None)
         view["order_query"] = value
+        view["ops_ctx"] = [op[1], int(op[2]), 0]
         listing(panel, bot, chat, None, op[1], int(op[2]), 0, value)
         return
     if kind in {"stars", "rate"} and value != "-":
@@ -409,6 +496,20 @@ def text_input(panel, bot, message, view):
                 preview += f"\nفرق البيع المتوقع: {stars * rate - cost:.2f} USD"
     panel.screen(bot, chat, None, preview,
                  panel.menu(panel.button("✅ تطبيق", f"opcommit|{token}"), panel.button("إلغاء", "home")))
+
+
+def refund_cv(panel, bot, chat, msg, uid, oid, note):
+    """ينفذ استرداد CV من المحفظة في الضغطة نفسها ويحدّث البطاقة بنتيجة واضحة."""
+    result, amount = store.refund_cv_wallet(oid, uid, note)
+    notes = {"ok": f"✅ أُرجع {amount} USD إلى محفظة العميل وتحدّث الطلب.",
+             "already": "ℹ️ سبق إرجاع الرصيد لهذا الطلب. لم يُرجَع شيء مرة ثانية.",
+             "blocked": "⛔ لا يمكن الاسترداد الآن: إرسال ملف السيرة قيد التنفيذ أو غير مؤكد أو تم.",
+             "ineligible": "الطلب غير مؤهل للإرجاع الفوري (ليس طلب CV مفتوحاً مدفوعاً من المحفظة)."}
+    if result == "ok":
+        row = store.order(oid)
+        lang = db.get_user(row["user_id"])["lang"]
+        panel.notify(bot, row["user_id"], f"#{oid} · {label(lang, 'refunded')} · {amount} USD")
+    card(panel, bot, chat, msg, oid, notes[result])
 
 
 def apply(panel, bot, chat, msg, uid, op, value):

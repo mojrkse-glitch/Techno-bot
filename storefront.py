@@ -139,14 +139,21 @@ def callback(bot,uid,msg,data,lang,states):
         r=store.order(oid)
         from design_studio import staff
         if not r or uid!=r["user_id"] and not staff(uid): return
+        result=""
         if len(p)>2 and p[2]=="close":
-            with db.transaction(write=True) as c:
-                if c.execute("UPDATE support_tickets SET status='closed' WHERE order_id=? AND status!='closed'",(oid,)).rowcount:
-                    store.audit(c,"ticket_closed",uid,oid)
+            # الإغلاق يخص تذكرة الدعم المرتبطة بالطلب، لا حالة الطلب نفسه
+            result={"closed":"✅ أُغلقت التذكرة." if ar else "✅ Ticket closed.",
+                    "already":"ℹ️ التذكرة مغلقة مسبقاً." if ar else "ℹ️ This ticket was already closed.",
+                    "none":"لا توجد تذكرة لهذا الطلب." if ar else "No ticket for this order."}[store.close_ticket(oid,uid)]
         history=rows("SELECT * FROM ticket_messages WHERE oid=? ORDER BY id DESC LIMIT 8",(oid,))
-        keys=[button("💬",f"x|reply|{oid}"),button("✅ إغلاق / Close",f"x|ticket|{oid}|close")]
         ticket=store.get_ticket(oid)
-        show(f"📦 #{oid} · {escape(r['name'][:100])} · {shop_ui.label(lang,r['state'])}\n👤 {r['user_id']}\n💬 {ticket['status'] if ticket else '—'}\n"+"\n".join(escape(r["body"][:280]) for r in reversed(history)),*keys)
+        keys=[button("💬 "+("رد" if ar else "Reply"),f"x|reply|{oid}")]
+        if ticket and ticket["status"]!="closed":
+            keys.append(button("✅ إغلاق التذكرة" if ar else "✅ Close ticket",f"x|ticket|{oid}|close"))
+        status=("—" if not ticket else ("مغلقة" if ar else "closed") if ticket["status"]=="closed" else ticket["status"])
+        text=f"📦 #{oid} · {escape(r['name'][:100])} · {shop_ui.label(lang,r['state'])}\n👤 {r['user_id']}\n💬 {status}\n"+"\n".join(escape(m["body"][:280]) for m in reversed(history))
+        if result: text=result+"\n\n"+text
+        show(text,*keys)
     elif act=="reply":
         r=store.order(int(p[1]))
         from design_studio import staff

@@ -4,3 +4,5 @@ Shared assets consistency PASS
 Worker build and JS syntax PASS (placeholder URL used for build, output not included)
 Samples: regenerated and pdftotext verified (all sample checks present).
 Live PostgreSQL, Telegram, Cloudflare, Gemini, Bot Hosting Python 3.14: NOT RUN.
+
+Main integration (b271c17): Python 73/73 PASS, Node 67/67 PASS. One menu conflict resolved; main admin modules retained.

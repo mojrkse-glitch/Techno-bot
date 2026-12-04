@@ -1,3 +1,4 @@
+import logging
 import sys
 from secrets import token_hex
 import re
@@ -17,6 +18,10 @@ import cv_intake
 import cv_pipeline
 import requests
 from io import BytesIO
+import admin_methods
+import admin_pricing
+import admin_statement
+import admin_wizard
 import ops_console
 import suppliers
 import suppliers_admin
@@ -26,6 +31,7 @@ import database as db
 from app_settings import ADMIN_ID, LOW_BALANCE_THRESHOLD
 from locales import t
 
+LOG = logging.getLogger(__name__)
 PAGE_SIZE = 8
 STATUSES = {
     "awaiting_details": "بانتظار المعلومات",
@@ -55,6 +61,35 @@ def menu(*buttons):
     return keyboard
 
 
+def grid(*buttons, width=2, wide=()):
+    """أزرار مرتبطة جنب بعض (صفان في السطر افتراضياً). الأزرار في wide تأخذ سطراً كاملاً."""
+    keyboard = types.InlineKeyboardMarkup(row_width=width)
+    row = []
+    for item in buttons:
+        if item in wide:
+            if row:
+                keyboard.row(*row)
+                row = []
+            keyboard.row(item)
+        else:
+            row.append(item)
+            if len(row) == width:
+                keyboard.row(*row)
+                row = []
+    if row:
+        keyboard.row(*row)
+    return keyboard
+
+
+def nav(keyboard, back, refresh=None):
+    """صف موحّد للرجوع والتحديث."""
+    items = [button("⬅️ رجوع", back)]
+    if refresh:
+        items.append(button("🔄 تحديث", refresh))
+    keyboard.row(*items)
+    return keyboard
+
+
 def screen(bot, chat_id, message_id, text, keyboard):
     if message_id is None:
         bot.send_message(chat_id, text, reply_markup=keyboard)
@@ -77,23 +112,45 @@ def home(bot, chat_id, message_id=None):
     counts_new = ops_console.overview()
     text = (f"🛡 <b>لوحة تحكم Techo Pay</b>\n\n"
             f"👥 المستخدمون: {users} · طلبات سابقة: {sum(counts.values())}\n"
-            f"📦 طلبات جديدة مسجّلة: {len(store.metrics())}\n"
-            f"💵 الزيادة العامة على التكلفة: {markup:.2f}%")
-    keyboard = menu(button("📦 كل الطلبات", "ops|all|0|0"),
-                    button(f"⏳ مدفوعة قيد العمل · {counts_new['active']}", "ops|active|0|0"),
-                    button(f"🛠 بحاجة لمراجعة · {counts_new['review']}", "ops|review|0|0"),
-                    button(f"↩️ استردادات معلّقة · {counts_new['refund']}", "ops|refund|0|0"),
-                    button(f"📄 طلبات CV مفتوحة · {counts_new['cv']}", "ops|cvopen|0|0"),
-                    button(f"💳 طلبات الشحن · {wallet.pending_count()}", "w_queue|0|1"),
-                    button("💬 تذاكر الدعم", "tickets|0"), button("📊 الإحصائيات والمالية", "finance|7"),
-                    button("💰 التسعير والكتالوج", "prices"), button("💱 سعر صرف الليرة مقابل الدولار", "w_rate"),
-                    button("⚙️ إعدادات Stars", "payment_settings"),
-                    button("👥 المستخدمون", "users|0"), button("🏦 حالة JRK ورصيده", "jrk"),
-                    button("🔌 الموردون ومقارنة الأسعار", "sp|home"),
-                    button("📒 سجل الإدارة", "audit"), button("كل طلبات CV عبر النجوم", "ops|cv|0|0"),
-                    button("طلبات CV السابقة", "cv|open|0"),
-                    types.InlineKeyboardButton("🏠 واجهة العميل", callback_data="main"))
-    keyboard.add(types.InlineKeyboardButton("🛠 إدارة المتجر 2.0",callback_data="op|home"))
+            f"📦 طلبات مسجّلة: {len(store.metrics())}\n"
+            f"💵 الزيادة العامة على التكلفة: {markup:.2f}%\n\n"
+            f"🛠 بحاجة لمراجعة: {counts_new['review']} · ↩️ استردادات: {counts_new['refund']} · "
+            f"💳 شحن معلّق: {wallet.pending_count()}")
+    keyboard = grid(button(f"📦 الطلبات · {counts_new['review'] + counts_new['refund']}", "hub|orders"),
+                    button("💰 التسعير والكتالوج", "hub|pricing"),
+                    button("📊 الإحصائيات والمالية", "hub|finance"),
+                    types.InlineKeyboardButton("🛠 إدارة المتجر", callback_data="op|home"),
+                    types.InlineKeyboardButton("🏠 واجهة العميل", callback_data="main"),
+                    wide=())
+    screen(bot, chat_id, message_id, text, keyboard)
+
+
+def hub(bot, chat_id, message_id, name):
+    """شاشات الأقسام: كل قسم أزرار مرتبطة بصفين ورجوع واحد إلى الرئيسية."""
+    if name == "orders":
+        c = ops_console.overview()
+        keyboard = grid(button(f"🛠 بحاجة لمراجعة · {c['review']}", "ops|review|0|0"),
+                        button(f"⚙️ قيد التنفيذ · {c['processing']}", "ops|processing|0|0"),
+                        button(f"📄 طلبات CV مفتوحة · {c['cv']}", "ops|cvopen|0|0"),
+                        button(f"✅ مسلّمة · {c['delivered']}", "ops|completed|0|0"),
+                        button(f"↩️ استردادات · {c['refund']}", "ops|refund|0|0"),
+                        button(f"💳 طلبات الشحن · {wallet.pending_count()}", "w_queue|0|1"),
+                        button("🔎 كل الطلبات والبحث", "ops|all|0|0"), wide=())
+        text = "📦 <b>الطلبات</b>\nالفرز حسب الإجراء المطلوب منك."
+    elif name == "pricing":
+        keyboard = grid(button("🏷 كل المنتجات بسعر التكلفة", "pl|c|0"),
+                        button("💲 كل المنتجات بسعر البيع", "pl|s|0"),
+                        button("📦 تسعير الخدمات", "products|0"), button("✏️ النسبة العامة", "prices"),
+                        button("💱 سعر صرف الليرة", "w_rate"), button("⚙️ إعدادات Stars", "payment_settings"))
+        text = "💰 <b>التسعير والكتالوج</b>"
+    elif name == "finance":
+        keyboard = grid(button("📊 الأداء المالي", "finance|7"), button("🧾 كشف حساب العميل", "ask|stmt_search"),
+                        button("🏦 حالة JRK ورصيده", "jrk"), button("🔌 الموردون والأسعار", "sp|home"),
+                        button("📒 سجل الإدارة", "audit"))
+        text = "📊 <b>الإحصائيات والمالية</b>"
+    else:
+        return home(bot, chat_id, message_id)
+    nav(keyboard, "home", f"hub|{name}")
     screen(bot, chat_id, message_id, text, keyboard)
 
 
@@ -112,7 +169,7 @@ def jrk_wallet(bot, chat_id, message_id):
         text += f"الرصيد المتاح: <b>${balance:.2f}</b>\nالمحجوز: <b>{held}</b>\nإنفاق آخر 30 يوم: <b>{spend}</b>"
         if balance < LOW_BALANCE_THRESHOLD:
             text += "\n⚠️ <b>التحذير من انخفاض الرصيد</b>"
-    screen(bot, chat_id, message_id, text, menu(button("🔄 تحديث", "jrk"), button("⬅️ رجوع", "home")))
+    screen(bot, chat_id, message_id, text, grid(button("⬅️ رجوع", "hub|finance"), button("🔄 تحديث", "jrk")))
 
 
 def prices(bot, chat_id, message_id):
@@ -120,9 +177,9 @@ def prices(bot, chat_id, message_id):
     text = (f"💰 <b>التسعير</b>\n\nالزيادة العامة على تكلفة المورد: <b>{markup:.2f}%</b>\n"
             f"الخدمات بتسعير خاص: <b>{len(overrides)}</b>\n\n"
             "مثال: زيادة 20% تجعل تكلفة 10$ تُباع بـ12$. تسعير الخدمة الخاص يتقدّم على الإعداد العام.")
-    keyboard = menu(button("✏️ تعديل النسبة العامة", "ask|global"),
+    keyboard = grid(button("✏️ تعديل النسبة العامة", "ask|global"),
                     button("📦 تسعير الخدمات", "products|0"), button("💱 سعر صرف الليرة", "w_rate"),
-                    button("⬅️ رجوع", "home"))
+                    button("⬅️ رجوع", "hub|pricing"))
     screen(bot, chat_id, message_id, text, keyboard)
 
 
@@ -146,12 +203,13 @@ def product_list(bot, chat_id, message_id, page, query):
         keyboard.add(button("✖️ مسح البحث", "product_clear"))
     start = page * PAGE_SIZE
     for product in filtered[start:start + PAGE_SIZE]:
-        cost = Decimal(str(product["price"]))
-        price = api.calc_price(cost, product["id"], pricing=pricing)
-        label = f"ربح ${price - cost:.2f}" if price is not None else "البيع متوقف"
+        cost = checkout.money(product.get("price"))
+        price = api.calc_price(cost, product["id"], pricing=pricing) if cost is not None else None
+        label = ("التكلفة غير متاحة" if cost is None else
+                 f"ربح ${price - cost:.2f}" if price is not None else "البيع متوقف")
         keyboard.add(button(f"{product['icon']} {product['name'][:31]} · {label}", f"product|{product['id']}"))
     add_pages(keyboard, page, len(filtered) > start + PAGE_SIZE, "products")
-    keyboard.add(button("⬅️ التسعير", "prices"))
+    keyboard.add(button("⬅️ التسعير والكتالوج", "hub|pricing"))
     text = "📦 <b>تكاليف الخدمات والتسعير</b>\nالربح بجانب كل خدمة تقديري للوحدة. افتح الخدمة لعرض التكلفة والسعر."
     if query:
         text += f"\nالبحث: <b>{escape(query)}</b>"
@@ -167,6 +225,10 @@ def product_card(bot, chat_id, message_id, product_id, live=False):
         return
     pricing = api.pricing_snapshot()
     global_markup, overrides = pricing
+    if checkout.money(product.get("price")) is None:
+        screen(bot, chat_id, message_id, f"📦 <b>{escape(product['name'][:100])}</b>\nتكلفة المورد غير متاحة حالياً، فلا يمكن حساب السعر أو الربح.",
+               menu(button("⬅️ الخدمات", "products|0")))
+        return
     mode, amount = overrides.get(product_id, ("default", global_markup))
     current = {"default": f"النسبة العامة {amount:.2f}%", "percent": f"نسبة خاصة {amount:.2f}%",
                "fixed": f"سعر ثابت ${amount:.2f}"}[mode]
@@ -257,7 +319,7 @@ def users(bot, chat_id, message_id, page, query):
         username = f"@{user['username']}" if user["username"] else ""
         keyboard.add(button(f"{user['user_id']} {username}", f"user|{user['user_id']}"))
     add_pages(keyboard, page, len(rows) > PAGE_SIZE, "users")
-    keyboard.add(button("⬅️ اللوحة", "home"))
+    keyboard.add(button("⬅️ الإحصائيات والمالية", "hub|finance"))
     text = "👥 <b>المستخدمون</b>"
     if query:
         text += f"\nالبحث: <b>{escape(query)}</b>"
@@ -299,7 +361,7 @@ def cv_list(bot, chat_id, message_id, scope, page):
     rows = db.cv_orders(page, include_closed=scope == "all")
     keyboard = menu(button("كل الطلبات", "cv|all|0"), button("الطلبات المفتوحة", "cv|open|0"))
     for row in rows[:PAGE_SIZE]:
-        keyboard.add(button(f"#{row['id']} · {STATUSES[row['status']]} · {row['user_id']}", f"cvcard|{row['id']}"))
+        keyboard.add(button(f"#{row['id']} · {STATUSES.get(row['status'], row['status'])} · {row['user_id']}", f"cvcard|{row['id']}"))
     add_pages(keyboard, page, len(rows) > PAGE_SIZE, f"cv|{scope}")
     keyboard.add(button("⬅️ اللوحة", "home"))
     label = "كل طلبات CV" if scope == "all" else "طلبات CV المفتوحة"
@@ -314,7 +376,7 @@ def cv_card(bot, chat_id, message_id, row, note=""):
     oid = row["id"]
     text = (f"📄 <b>طلب CV #{oid}</b>\n\n"
             f"المستخدم: <code>{row['user_id']}</code>\nالسعر: ${Decimal(row['sell_price']):.2f}\n"
-            f"الحالة: <b>{STATUSES[row['status']]}</b>")
+            f"الحالة: <b>{STATUSES.get(row['status'], row['status'])}</b>")
     if note:
         text += f"\n\n{note}"
     keyboard = menu(button("👤 إحصائيات المستخدم", f"user|{row['user_id']}"))
@@ -342,6 +404,20 @@ def notify(bot, chat_id, text, **kwargs):
 
 
 def handle_callback(bot, call, states):
+    """نقطة الدخول: تتحقق من الأدمن أولاً (بما فيها الأزرار القديمة) وتحوّل الأزرار غير الصالحة إلى رسالة واضحة."""
+    if not allowed(call.from_user, getattr(call.message, "chat", None)):
+        bot.answer_callback_query(call.id)
+        return
+    try:
+        _handle(bot, call, states)
+    except (ValueError, IndexError, KeyError, TypeError, InvalidOperation):
+        LOG.warning("Stale or invalid admin button: %s", str(call.data)[:40])
+        screen(bot, call.message.chat.id, call.message.message_id,
+               "⚠️ هذا الزر قديم أو بياناته لم تعد صالحة. ارجع للوحة وافتح الشاشة من جديد.",
+               grid(button("🏠 اللوحة", "home")))
+
+
+def _handle(bot, call, states):
     if not allowed(call.from_user, getattr(call.message, "chat", None)):
         bot.answer_callback_query(call.id)
         return
@@ -356,11 +432,25 @@ def handle_callback(bot, call, states):
         if action != commit:
             view.pop(key, None)
     states[uid] = view
+    ops_console.bind(view)
     bot.answer_callback_query(call.id)
     if action.startswith("w_"):
         wallet_ui.admin_callback(sys.modules[__name__], bot, call, view, action, args)
     elif action == "home":
         home(bot, chat_id, msg_id)
+    elif action == "hub":
+        hub(bot, chat_id, msg_id, args[0])
+    elif action in {"pl", "pl_clear"}:
+        if action == "pl_clear":
+            view.pop("pl_query", None)
+        admin_pricing.show(sys.modules[__name__], bot, chat_id, msg_id, args[0],
+                           int(args[1]) if len(args) > 1 else 0, view.get("pl_query", ""))
+    elif action == "st":
+        admin_statement.show(sys.modules[__name__], bot, chat_id, msg_id, int(args[0]), int(args[1]) if len(args) > 1 else 0)
+    elif action == "wz":
+        admin_wizard.callback(sys.modules[__name__], bot, call, view, args)
+    elif action == "pm":
+        admin_methods.callback(sys.modules[__name__], bot, call, view, args)
     elif action == "jrk":
         jrk_wallet(bot, chat_id, msg_id)
     elif action == "prices":
@@ -474,6 +564,8 @@ def ask(bot, chat_id, message_id, view, action, product_id=None):
         "fixed": ("أرسل سعر البيع للوحدة بالدولار، مثل 12.50.", f"product|{product_id}"),
         "product_search": ("أرسل اسم الخدمة أو معرّفها.", "products|0"),
         "user_search": ("أرسل معرّف تيليغرام أو @username المسجّل.", "users|0"),
+        "pl_search": ("أرسل اسم المنتج أو معرّفه للبحث.", f"pl|{product_id}|0"),
+        "stmt_search": ("🧾 <b>كشف حساب العميل</b>\nأرسل معرّف تيليغرام أو @username المسجّل.", "hub|finance"),
     }
     prompt, back = prompts[action]
     view.update(action=action, product_id=product_id)
@@ -483,7 +575,10 @@ def ask(bot, chat_id, message_id, view, action, product_id=None):
 def handle_text(bot, message, view):
     if not allowed(message.from_user, message.chat):
         return
-    action = view["action"]
+    ops_console.bind(view)
+    action = view.get("action")
+    if not action:
+        return
     if action == "wallet_input":
         wallet_ui.admin_text(sys.modules[__name__], bot, message, view)
         return
@@ -496,8 +591,30 @@ def handle_text(bot, message, view):
     if action == "cv_file":
         cv_delivery.admin_file(sys.modules[__name__], bot, message, view)
         return
+    if action == "wizard":
+        admin_wizard.handle_text(sys.modules[__name__], bot, message, view)
+        return
+    if action == "method_input":
+        admin_methods.handle_text(sys.modules[__name__], bot, message, view)
+        return
     raw = (message.text or "").strip()
     chat_id = message.chat.id
+    if action == "pl_search":
+        if not raw or len(raw) > 80:
+            bot.send_message(chat_id, "أرسل كلمة بحث بطول لا يتجاوز 80 حرفاً.")
+            return
+        view.pop("action", None)
+        view["pl_query"] = raw
+        admin_pricing.show(sys.modules[__name__], bot, chat_id, None, view.get("product_id") or "c", 0, raw)
+        return
+    if action == "stmt_search":
+        found = admin_statement.find_user(raw)
+        if not found:
+            bot.send_message(chat_id, "لم أجد عميلاً بهذا المعرّف أو الاسم. أرسل معرّفاً رقمياً أو @username مسجّلاً.")
+            return
+        view.pop("action", None)
+        admin_statement.show(sys.modules[__name__], bot, chat_id, None, found["user_id"], 0)
+        return
     if action in {"product_search", "user_search"}:
         if not raw or len(raw) > 80:
             bot.send_message(chat_id, "أرسل كلمة بحث بطول لا يتجاوز 80 حرفاً.")
@@ -532,7 +649,7 @@ def pricing_preview(bot, chat, msg, view, mode, pid, amount):
     else:
         item = next((p for p in api.get_products("ar", include_unavailable=True) if p["id"] == pid), None)
         back = f"product|{pid}"
-        if item:
+        if item and checkout.money(item.get("price")) is not None:
             cost = Decimal(str(item["price"]))
             old = api.calc_price(cost, pid, pricing=(global_markup, rules))
             updated = dict(rules)
