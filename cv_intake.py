@@ -58,12 +58,21 @@ def init(conn):
         order_id INTEGER PRIMARY KEY, user_id INTEGER NOT NULL, resume_language TEXT NOT NULL,
         payload TEXT NOT NULL, submitted_at INTEGER NOT NULL)""")
     conn.execute("CREATE INDEX IF NOT EXISTS cv_token_order ON cv_webapp_tokens(order_id,used)")
+    columns = {row[1] for row in conn.execute("PRAGMA table_info(cv_submissions)")}
+    for name, definition in (("schema_version", "INTEGER NOT NULL DEFAULT 1"), ("template_id", "TEXT"), ("template_version", "INTEGER")):
+        if name not in columns:
+            conn.execute(f"ALTER TABLE cv_submissions ADD COLUMN {name} {definition}")
 
 
 # ───────────────────────── الإعداد والرابط ─────────────────────────
 
 def webapp_url():
-    value = os.getenv("CV_WEBAPP_URL", "").strip()
+    import cv_settings
+    legacy = cv_settings.mode() == "legacy"
+    value = os.getenv("CV_LEGACY_WEBAPP_URL" if legacy else "CV_WEBAPP_URL", "").strip()
+    if legacy:
+        parts = urlsplit(value)
+        return value if parts.scheme == "https" and parts.netloc and not parts.fragment else None
     if not value:
         try:
             import app_settings as config
@@ -72,6 +81,19 @@ def webapp_url():
             value = ""
     parts = urlsplit(value)
     return value if parts.scheme == "https" and parts.netloc and not parts.fragment else None
+
+
+def webapp_link(oid):
+    """رابط الفتح المباشر (بلا توكن): الهوية من initData في الخادم، وملكية الطلب والدفع من جلسة Supabase."""
+    url = webapp_url()
+    if not url:
+        return None
+    return f"{url}{'&' if '?' in url else '?'}{urlencode({'o': oid, 'v': 3})}"
+
+
+def inline_mode():
+    import cv_settings
+    return cv_settings.mode() == "inline"
 
 
 def eligible(conn, uid, oid):
@@ -247,6 +269,47 @@ def save(uid, token, lang, cv):
         return None, "duplicate"
 
 
+def save_v2(oid, uid, export, now=None):
+    """يستلم تقديماً معتمداً من Mini App 3.0 (عبر Supabase). لا يثق بما وصله: يعيد التحقق بالقواعد القطعية ويعيد بناء التصدير.
+
+    يرجع (order_id, None) أو (None, سبب): invalid | template | order | duplicate.
+    """
+    import cv_rules
+    import cv_settings
+    now = int(now or time.time())
+    spec = cv_rules.load_spec()
+    try:
+        template_id, lang = export["template"]["id"], export["resume_language"]
+        answers = export["answers"]
+        if export.get("schema_version") != 2 or export.get("order_id") != oid or lang not in ("ar", "en"):
+            return None, "invalid"
+    except (KeyError, TypeError):
+        return None, "invalid"
+    if not cv_settings.template_enabled(template_id, spec):
+        return None, "template"
+    iso = datetime.fromtimestamp(now, timezone.utc).isoformat(timespec="seconds")
+    result = cv_rules.validate_answers(spec, template_id, lang, answers, iso)
+    if not result["ok"]:
+        return None, "invalid"
+    rebuilt = cv_rules.build_export(spec, oid, template_id, lang, result["clean"], str(export.get("submitted_at") or iso))
+    try:
+        with transaction(write=True) as conn:
+            if conn.execute("SELECT 1 FROM cv_submissions WHERE order_id=?", (oid,)).fetchone():
+                return None, "duplicate"
+            if not eligible(conn, uid, oid):
+                return None, "order"
+            conn.execute("""INSERT INTO cv_submissions(order_id,user_id,resume_language,payload,submitted_at,schema_version,
+                template_id,template_version) VALUES(?,?,?,?,?,2,?,?)""",
+                         (oid, uid, lang, json.dumps(rebuilt, ensure_ascii=False), now, template_id, rebuilt["template"]["version"]))
+            store.audit(conn, "cv_app_submit", uid, oid, new=f"{template_id}:{lang}")
+            if cv_settings.generator() == "local":
+                # التوليد المحلي يبدأ فوراً من مرحلة generate. بغير ذلك يتبع الطلب المسار الحالي (Gemini ثم مراجعة الأدمن ثم Canva)
+                conn.execute("INSERT OR IGNORE INTO cv_pipeline(order_id,stage,due) VALUES(?, 'generate', 0)", (oid,))
+            return oid, None
+    except sqlite3.IntegrityError:
+        return None, "duplicate"
+
+
 # ───────────────────────── واجهة البوت ─────────────────────────
 
 REASONS = {"token": "cv_app_err_token", "used": "cv_app_err_used", "expired": "cv_app_err_expired",
@@ -269,6 +332,23 @@ def offer(bot, uid, chat_id, oid, lang, *, just_paid=False):
         else:
             bot.send_message(chat_id, t(lang, "cv_app_unavailable"))
         return False
+    if inline_mode():
+        # ضغطة واحدة: زر web_app داخل الرسالة نفسها يفتح التطبيق مباشرة (لا لوحة أزرار ثانية).
+        with transaction() as conn:
+            if not eligible(conn, uid, oid):
+                if not just_paid:
+                    bot.send_message(chat_id, t(lang, "cv_app_err_order"))
+                return False
+        try:
+            import cv_sync
+            cv_sync.push_session(oid)
+        except Exception:
+            pass       # الزر يُرسل رغم ذلك، والمزامنة الدورية تعالج الجلسة
+        keyboard = types.InlineKeyboardMarkup()
+        keyboard.add(types.InlineKeyboardButton(t(lang, "cv_app_launch" if just_paid else "cv_app_button_short"),
+                                                web_app=types.WebAppInfo(url=webapp_link(oid))))
+        bot.send_message(chat_id, t(lang, "cv_v3_paid" if just_paid else "cv_v3_open", order_id=oid), reply_markup=keyboard)
+        return True
     token = issue_token(uid, oid, reuse=True)
     if not token:
         if not just_paid:

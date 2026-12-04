@@ -8,6 +8,7 @@ import api
 import suppliers
 import commerce_db as store
 import cv_intake
+import cv_settings
 import database as db
 from app_settings import ADMIN_ID
 import app_settings as config
@@ -42,6 +43,22 @@ def push(bot):
                     bot.send_message(uid,f"📦 #{ref} · {label(lang,row['state'])}\n{escape((row['delivery'] or '')[:2500])}",reply_markup=order_keys(row,lang))
             elif kind == "cv_paid":
                 cv_intake.offer(bot, uid, uid, int(ref), lang, just_paid=True)
+            elif kind == "cv_v3_received":
+                from locales import t
+                bot.send_message(uid, t(lang, "cv_v3_received", order_id=ref))
+            elif kind == "cv_v3_admin":
+                import cv_pipeline
+                missing = cv_pipeline.missing_settings("rewrite") if cv_settings.generator() != "local" else []
+                note = "\n⚠️ المعالجة الآلية متوقفة. إعدادات ناقصة: " + ", ".join(missing) if missing else ""
+                bot.send_message(ADMIN_ID, f"📄 وصلت بيانات سيرة معتمدة عبر التطبيق · طلب #{ref}\nالمولّد: {cv_settings.generator()}{note}",
+                                 reply_markup=menu(button("فتح الطلب", f"adm|opview|{ref}")))
+            elif kind == "cv_v3_rejected":
+                bot.send_message(ADMIN_ID, f"⚠️ رُفض استيراد تقديم سيرة · {escape(ref)}", reply_markup=menu(button("فتح الطلب", f"adm|opview|{ref.split(':')[0]}")))
+            elif kind == "cv_local":
+                oid, what = ref.split(":")
+                text = {"hold": "📄 ملفا السيرة جاهزان بانتظار موافقتك", "failed": "⚠️ توقف توليد أو تسليم ملفي السيرة",
+                        "uncertain": "⚠️ إرسال ملف سيرة غير مؤكد"}.get(what, "ℹ️ تحديث على ملفي السيرة")
+                bot.send_message(ADMIN_ID, f"{text} · #{oid}", reply_markup=menu(button("فتح الطلب", f"adm|opview|{oid}")))
             elif kind=="design":
                 bot.send_message(ADMIN_ID,f"🎨 طلب تصميم #{ref}",reply_markup=menu(button("فتح الطلب",f"ds|card|{ref}")))
             elif kind=="staff":

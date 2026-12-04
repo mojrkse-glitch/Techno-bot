@@ -284,9 +284,14 @@ def worker(bot=None):
             import cv_pipeline
             while not stopped.is_set():
                 try:
-                    cv_pipeline.tick()
+                    cv_pipeline.tick(bot)
                 except Exception:
                     LOG.error("CV processing interrupted")
+                try:
+                    import cv_sync
+                    cv_sync.tick(bot)
+                except Exception:
+                    LOG.error("CV sync interrupted")
                 stopped.wait(3)
 
         Thread(target=cv_jobs, name="cv-processing", daemon=True).start()

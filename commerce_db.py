@@ -214,6 +214,10 @@ def transition(oid, expected, target, actor=None, action="state", **fields):
             SELECT 1 FROM cv_deliveries WHERE order_id=? AND state IN ('sending','uncertain','sent')""",
             (oid,)).fetchone():
             return False
+        if target == "refund_requested" and row["product_id"] == "cv" and conn.execute("""
+            SELECT 1 FROM cv_outputs WHERE order_id=? AND state IN ('sending','uncertain','sent')""",
+            (oid,)).fetchone():
+            return False
         supplier_id = fields.get("supplier_id")
         if supplier_id and conn.execute("SELECT 1 FROM checkout_orders WHERE supplier_id=? AND id!=?",
                                       (supplier_id, oid)).fetchone():

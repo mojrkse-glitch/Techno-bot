@@ -325,7 +325,12 @@ def show_order(bot, chat, msg, uid, oid, lang, support_link=None):
     # الإجراء الأهم أولاً، ثم التحديث والطلبات في صف، ثم الدعم زراً واحداً
     markup = menu()
     if cv_form:
-        markup.add(ui_style.styled(button(t(lang, "cv_app_button"), f"cvapp|{oid}"), ui_style.SUCCESS))
+        if cv_intake.inline_mode():
+            # ضغطة واحدة: زر web_app في بطاقة الطلب نفسها يفتح التطبيق مباشرة (يعمل في المحادثة الخاصة)
+            launch = types.InlineKeyboardButton(t(lang, "cv_app_button"), web_app=types.WebAppInfo(url=cv_intake.webapp_link(oid)))
+            markup.add(ui_style.styled(launch, ui_style.SUCCESS))
+        else:
+            markup.add(ui_style.styled(button(t(lang, "cv_app_button"), f"cvapp|{oid}"), ui_style.SUCCESS))
     if row["state"] == "delivered" and row["product_id"] != "cv":
         markup.add(button("🔄 اطلب مجدداً / Reorder", f"x|reorder|{oid}"))
     if long_delivery:

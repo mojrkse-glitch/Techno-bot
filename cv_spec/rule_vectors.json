@@ -1,0 +1,2295 @@
+{
+ "vectors": [
+  {
+   "name": "valid_ar",
+   "template": "experience",
+   "lang": "ar",
+   "now": "2026-12-02T10:00:00Z",
+   "answers": {
+    "personal": {
+     "full_name": "سارة أحمد",
+     "job_title": "محاسبة",
+     "location": "دمشق",
+     "phone": "+963 944 123 456",
+     "email": "sara@example.com",
+     "link": ""
+    },
+    "summary": {
+     "text": "محاسبة بخبرة."
+    },
+    "experience": [
+     {
+      "job_title": "محاسب",
+      "company": "شركة النور",
+      "start": "03/2021",
+      "end": "08/2024",
+      "current": false,
+      "duties": [
+       "إعداد التقارير"
+      ],
+      "achievements": []
+     }
+    ],
+    "skills": {
+     "items": [
+      "Excel",
+      "SAP",
+      "التقارير المالية"
+     ]
+    },
+    "education": [
+     {
+      "degree": "إجازة في المحاسبة",
+      "institution": "جامعة دمشق",
+      "status": "completed",
+      "year": "2020"
+     }
+    ],
+    "languages": [
+     {
+      "language": "الإنجليزية",
+      "level": "good"
+     }
+    ]
+   },
+   "expect": [],
+   "ok": true
+  },
+  {
+   "name": "valid_en",
+   "template": "experience",
+   "lang": "en",
+   "now": "2026-12-02T10:00:00Z",
+   "answers": {
+    "personal": {
+     "full_name": "سارة أحمد",
+     "job_title": "محاسبة",
+     "location": "دمشق",
+     "phone": "+963 944 123 456",
+     "email": "sara@example.com",
+     "link": ""
+    },
+    "summary": {
+     "text": "محاسبة بخبرة."
+    },
+    "experience": [
+     {
+      "job_title": "محاسب",
+      "company": "شركة النور",
+      "start": "03/2021",
+      "end": "08/2024",
+      "current": false,
+      "duties": [
+       "إعداد التقارير"
+      ],
+      "achievements": []
+     }
+    ],
+    "skills": {
+     "items": [
+      "Excel",
+      "SAP",
+      "التقارير المالية"
+     ]
+    },
+    "education": [
+     {
+      "degree": "إجازة في المحاسبة",
+      "institution": "جامعة دمشق",
+      "status": "completed",
+      "year": "2020"
+     }
+    ],
+    "languages": [
+     {
+      "language": "الإنجليزية",
+      "level": "good"
+     }
+    ]
+   },
+   "expect": [],
+   "ok": true
+  },
+  {
+   "name": "phone_in_name",
+   "template": "experience",
+   "lang": "ar",
+   "now": "2026-12-02T10:00:00Z",
+   "answers": {
+    "personal": {
+     "full_name": "0944123456",
+     "job_title": "محاسبة",
+     "location": "دمشق",
+     "phone": "+963 944 123 456",
+     "email": "sara@example.com",
+     "link": ""
+    },
+    "summary": {
+     "text": "محاسبة بخبرة."
+    },
+    "experience": [
+     {
+      "job_title": "محاسب",
+      "company": "شركة النور",
+      "start": "03/2021",
+      "end": "08/2024",
+      "current": false,
+      "duties": [
+       "إعداد التقارير"
+      ],
+      "achievements": []
+     }
+    ],
+    "skills": {
+     "items": [
+      "Excel",
+      "SAP",
+      "التقارير المالية"
+     ]
+    },
+    "education": [
+     {
+      "degree": "إجازة في المحاسبة",
+      "institution": "جامعة دمشق",
+      "status": "completed",
+      "year": "2020"
+     }
+    ],
+    "languages": [
+     {
+      "language": "الإنجليزية",
+      "level": "good"
+     }
+    ]
+   },
+   "expect": [
+    [
+     "personal.full_name",
+     "name_has_phone",
+     "block"
+    ]
+   ],
+   "ok": false
+  },
+  {
+   "name": "phone_with_plus_in_name",
+   "template": "experience",
+   "lang": "ar",
+   "now": "2026-12-02T10:00:00Z",
+   "answers": {
+    "personal": {
+     "full_name": "سارة +963 944 123 456",
+     "job_title": "محاسبة",
+     "location": "دمشق",
+     "phone": "+963 944 123 456",
+     "email": "sara@example.com",
+     "link": ""
+    },
+    "summary": {
+     "text": "محاسبة بخبرة."
+    },
+    "experience": [
+     {
+      "job_title": "محاسب",
+      "company": "شركة النور",
+      "start": "03/2021",
+      "end": "08/2024",
+      "current": false,
+      "duties": [
+       "إعداد التقارير"
+      ],
+      "achievements": []
+     }
+    ],
+    "skills": {
+     "items": [
+      "Excel",
+      "SAP",
+      "التقارير المالية"
+     ]
+    },
+    "education": [
+     {
+      "degree": "إجازة في المحاسبة",
+      "institution": "جامعة دمشق",
+      "status": "completed",
+      "year": "2020"
+     }
+    ],
+    "languages": [
+     {
+      "language": "الإنجليزية",
+      "level": "good"
+     }
+    ]
+   },
+   "expect": [
+    [
+     "personal.full_name",
+     "name_has_phone",
+     "block"
+    ]
+   ],
+   "ok": false
+  },
+  {
+   "name": "email_in_name",
+   "template": "experience",
+   "lang": "ar",
+   "now": "2026-12-02T10:00:00Z",
+   "answers": {
+    "personal": {
+     "full_name": "sara@example.com",
+     "job_title": "محاسبة",
+     "location": "دمشق",
+     "phone": "+963 944 123 456",
+     "email": "sara@example.com",
+     "link": ""
+    },
+    "summary": {
+     "text": "محاسبة بخبرة."
+    },
+    "experience": [
+     {
+      "job_title": "محاسب",
+      "company": "شركة النور",
+      "start": "03/2021",
+      "end": "08/2024",
+      "current": false,
+      "duties": [
+       "إعداد التقارير"
+      ],
+      "achievements": []
+     }
+    ],
+    "skills": {
+     "items": [
+      "Excel",
+      "SAP",
+      "التقارير المالية"
+     ]
+    },
+    "education": [
+     {
+      "degree": "إجازة في المحاسبة",
+      "institution": "جامعة دمشق",
+      "status": "completed",
+      "year": "2020"
+     }
+    ],
+    "languages": [
+     {
+      "language": "الإنجليزية",
+      "level": "good"
+     }
+    ]
+   },
+   "expect": [
+    [
+     "personal.full_name",
+     "has_email",
+     "block"
+    ]
+   ],
+   "ok": false
+  },
+  {
+   "name": "digits_in_name",
+   "template": "experience",
+   "lang": "ar",
+   "now": "2026-12-02T10:00:00Z",
+   "answers": {
+    "personal": {
+     "full_name": "Sara 2",
+     "job_title": "محاسبة",
+     "location": "دمشق",
+     "phone": "+963 944 123 456",
+     "email": "sara@example.com",
+     "link": ""
+    },
+    "summary": {
+     "text": "محاسبة بخبرة."
+    },
+    "experience": [
+     {
+      "job_title": "محاسب",
+      "company": "شركة النور",
+      "start": "03/2021",
+      "end": "08/2024",
+      "current": false,
+      "duties": [
+       "إعداد التقارير"
+      ],
+      "achievements": []
+     }
+    ],
+    "skills": {
+     "items": [
+      "Excel",
+      "SAP",
+      "التقارير المالية"
+     ]
+    },
+    "education": [
+     {
+      "degree": "إجازة في المحاسبة",
+      "institution": "جامعة دمشق",
+      "status": "completed",
+      "year": "2020"
+     }
+    ],
+    "languages": [
+     {
+      "language": "الإنجليزية",
+      "level": "good"
+     }
+    ]
+   },
+   "expect": [
+    [
+     "personal.full_name",
+     "name_has_digits",
+     "block"
+    ]
+   ],
+   "ok": false
+  },
+  {
+   "name": "phone_without_plus",
+   "template": "experience",
+   "lang": "ar",
+   "now": "2026-12-02T10:00:00Z",
+   "answers": {
+    "personal": {
+     "full_name": "سارة أحمد",
+     "job_title": "محاسبة",
+     "location": "دمشق",
+     "phone": "0944123456",
+     "email": "sara@example.com",
+     "link": ""
+    },
+    "summary": {
+     "text": "محاسبة بخبرة."
+    },
+    "experience": [
+     {
+      "job_title": "محاسب",
+      "company": "شركة النور",
+      "start": "03/2021",
+      "end": "08/2024",
+      "current": false,
+      "duties": [
+       "إعداد التقارير"
+      ],
+      "achievements": []
+     }
+    ],
+    "skills": {
+     "items": [
+      "Excel",
+      "SAP",
+      "التقارير المالية"
+     ]
+    },
+    "education": [
+     {
+      "degree": "إجازة في المحاسبة",
+      "institution": "جامعة دمشق",
+      "status": "completed",
+      "year": "2020"
+     }
+    ],
+    "languages": [
+     {
+      "language": "الإنجليزية",
+      "level": "good"
+     }
+    ]
+   },
+   "expect": [
+    [
+     "personal.phone",
+     "phone_invalid",
+     "block"
+    ]
+   ],
+   "ok": false
+  },
+  {
+   "name": "arabic_indic_phone_ok",
+   "template": "experience",
+   "lang": "ar",
+   "now": "2026-12-02T10:00:00Z",
+   "answers": {
+    "personal": {
+     "full_name": "سارة أحمد",
+     "job_title": "محاسبة",
+     "location": "دمشق",
+     "phone": "+٩٦٣٩٤٤١٢٣٤٥٦",
+     "email": "sara@example.com",
+     "link": ""
+    },
+    "summary": {
+     "text": "محاسبة بخبرة."
+    },
+    "experience": [
+     {
+      "job_title": "محاسب",
+      "company": "شركة النور",
+      "start": "03/2021",
+      "end": "08/2024",
+      "current": false,
+      "duties": [
+       "إعداد التقارير"
+      ],
+      "achievements": []
+     }
+    ],
+    "skills": {
+     "items": [
+      "Excel",
+      "SAP",
+      "التقارير المالية"
+     ]
+    },
+    "education": [
+     {
+      "degree": "إجازة في المحاسبة",
+      "institution": "جامعة دمشق",
+      "status": "completed",
+      "year": "2020"
+     }
+    ],
+    "languages": [
+     {
+      "language": "الإنجليزية",
+      "level": "good"
+     }
+    ]
+   },
+   "expect": [],
+   "ok": true
+  },
+  {
+   "name": "bad_email",
+   "template": "experience",
+   "lang": "ar",
+   "now": "2026-12-02T10:00:00Z",
+   "answers": {
+    "personal": {
+     "full_name": "سارة أحمد",
+     "job_title": "محاسبة",
+     "location": "دمشق",
+     "phone": "+963 944 123 456",
+     "email": "sara@",
+     "link": ""
+    },
+    "summary": {
+     "text": "محاسبة بخبرة."
+    },
+    "experience": [
+     {
+      "job_title": "محاسب",
+      "company": "شركة النور",
+      "start": "03/2021",
+      "end": "08/2024",
+      "current": false,
+      "duties": [
+       "إعداد التقارير"
+      ],
+      "achievements": []
+     }
+    ],
+    "skills": {
+     "items": [
+      "Excel",
+      "SAP",
+      "التقارير المالية"
+     ]
+    },
+    "education": [
+     {
+      "degree": "إجازة في المحاسبة",
+      "institution": "جامعة دمشق",
+      "status": "completed",
+      "year": "2020"
+     }
+    ],
+    "languages": [
+     {
+      "language": "الإنجليزية",
+      "level": "good"
+     }
+    ]
+   },
+   "expect": [
+    [
+     "personal.email",
+     "email_invalid",
+     "block"
+    ]
+   ],
+   "ok": false
+  },
+  {
+   "name": "end_2029_when_2026",
+   "template": "experience",
+   "lang": "ar",
+   "now": "2026-12-02T10:00:00Z",
+   "answers": {
+    "personal": {
+     "full_name": "سارة أحمد",
+     "job_title": "محاسبة",
+     "location": "دمشق",
+     "phone": "+963 944 123 456",
+     "email": "sara@example.com",
+     "link": ""
+    },
+    "summary": {
+     "text": "محاسبة بخبرة."
+    },
+    "experience": [
+     {
+      "job_title": "محاسب",
+      "company": "شركة النور",
+      "start": "03/2021",
+      "end": "2029",
+      "current": false,
+      "duties": [
+       "إعداد التقارير"
+      ],
+      "achievements": []
+     }
+    ],
+    "skills": {
+     "items": [
+      "Excel",
+      "SAP",
+      "التقارير المالية"
+     ]
+    },
+    "education": [
+     {
+      "degree": "إجازة في المحاسبة",
+      "institution": "جامعة دمشق",
+      "status": "completed",
+      "year": "2020"
+     }
+    ],
+    "languages": [
+     {
+      "language": "الإنجليزية",
+      "level": "good"
+     }
+    ]
+   },
+   "expect": [
+    [
+     "experience[0].end",
+     "end_future",
+     "block"
+    ]
+   ],
+   "ok": false
+  },
+  {
+   "name": "start_future",
+   "template": "experience",
+   "lang": "ar",
+   "now": "2026-12-02T10:00:00Z",
+   "answers": {
+    "personal": {
+     "full_name": "سارة أحمد",
+     "job_title": "محاسبة",
+     "location": "دمشق",
+     "phone": "+963 944 123 456",
+     "email": "sara@example.com",
+     "link": ""
+    },
+    "summary": {
+     "text": "محاسبة بخبرة."
+    },
+    "experience": [
+     {
+      "job_title": "محاسب",
+      "company": "شركة النور",
+      "start": "01/2027",
+      "end": "02/2027",
+      "current": false,
+      "duties": [
+       "إعداد التقارير"
+      ],
+      "achievements": []
+     }
+    ],
+    "skills": {
+     "items": [
+      "Excel",
+      "SAP",
+      "التقارير المالية"
+     ]
+    },
+    "education": [
+     {
+      "degree": "إجازة في المحاسبة",
+      "institution": "جامعة دمشق",
+      "status": "completed",
+      "year": "2020"
+     }
+    ],
+    "languages": [
+     {
+      "language": "الإنجليزية",
+      "level": "good"
+     }
+    ]
+   },
+   "expect": [
+    [
+     "experience[0].start",
+     "start_future",
+     "block"
+    ],
+    [
+     "experience[0].end",
+     "end_future",
+     "block"
+    ]
+   ],
+   "ok": false
+  },
+  {
+   "name": "end_before_start",
+   "template": "experience",
+   "lang": "ar",
+   "now": "2026-12-02T10:00:00Z",
+   "answers": {
+    "personal": {
+     "full_name": "سارة أحمد",
+     "job_title": "محاسبة",
+     "location": "دمشق",
+     "phone": "+963 944 123 456",
+     "email": "sara@example.com",
+     "link": ""
+    },
+    "summary": {
+     "text": "محاسبة بخبرة."
+    },
+    "experience": [
+     {
+      "job_title": "محاسب",
+      "company": "شركة النور",
+      "start": "03/2021",
+      "end": "01/2020",
+      "current": false,
+      "duties": [
+       "إعداد التقارير"
+      ],
+      "achievements": []
+     }
+    ],
+    "skills": {
+     "items": [
+      "Excel",
+      "SAP",
+      "التقارير المالية"
+     ]
+    },
+    "education": [
+     {
+      "degree": "إجازة في المحاسبة",
+      "institution": "جامعة دمشق",
+      "status": "completed",
+      "year": "2020"
+     }
+    ],
+    "languages": [
+     {
+      "language": "الإنجليزية",
+      "level": "good"
+     }
+    ]
+   },
+   "expect": [
+    [
+     "experience[0].end",
+     "end_before_start",
+     "block"
+    ]
+   ],
+   "ok": false
+  },
+  {
+   "name": "year_precision_same_year_ok",
+   "template": "experience",
+   "lang": "ar",
+   "now": "2026-12-02T10:00:00Z",
+   "answers": {
+    "personal": {
+     "full_name": "سارة أحمد",
+     "job_title": "محاسبة",
+     "location": "دمشق",
+     "phone": "+963 944 123 456",
+     "email": "sara@example.com",
+     "link": ""
+    },
+    "summary": {
+     "text": "محاسبة بخبرة."
+    },
+    "experience": [
+     {
+      "job_title": "محاسب",
+      "company": "شركة النور",
+      "start": "2026",
+      "end": "2026",
+      "current": false,
+      "duties": [
+       "إعداد التقارير"
+      ],
+      "achievements": []
+     }
+    ],
+    "skills": {
+     "items": [
+      "Excel",
+      "SAP",
+      "التقارير المالية"
+     ]
+    },
+    "education": [
+     {
+      "degree": "إجازة في المحاسبة",
+      "institution": "جامعة دمشق",
+      "status": "completed",
+      "year": "2020"
+     }
+    ],
+    "languages": [
+     {
+      "language": "الإنجليزية",
+      "level": "good"
+     }
+    ]
+   },
+   "expect": [],
+   "ok": true
+  },
+  {
+   "name": "month_precision_future_month",
+   "template": "experience",
+   "lang": "ar",
+   "now": "2026-05-10T00:00:00Z",
+   "answers": {
+    "personal": {
+     "full_name": "سارة أحمد",
+     "job_title": "محاسبة",
+     "location": "دمشق",
+     "phone": "+963 944 123 456",
+     "email": "sara@example.com",
+     "link": ""
+    },
+    "summary": {
+     "text": "محاسبة بخبرة."
+    },
+    "experience": [
+     {
+      "job_title": "محاسب",
+      "company": "شركة النور",
+      "start": "03/2021",
+      "end": "06/2026",
+      "current": false,
+      "duties": [
+       "إعداد التقارير"
+      ],
+      "achievements": []
+     }
+    ],
+    "skills": {
+     "items": [
+      "Excel",
+      "SAP",
+      "التقارير المالية"
+     ]
+    },
+    "education": [
+     {
+      "degree": "إجازة في المحاسبة",
+      "institution": "جامعة دمشق",
+      "status": "completed",
+      "year": "2020"
+     }
+    ],
+    "languages": [
+     {
+      "language": "الإنجليزية",
+      "level": "good"
+     }
+    ]
+   },
+   "expect": [
+    [
+     "experience[0].end",
+     "end_future",
+     "block"
+    ]
+   ],
+   "ok": false
+  },
+  {
+   "name": "month_precision_current_month_ok",
+   "template": "experience",
+   "lang": "ar",
+   "now": "2026-05-10T00:00:00Z",
+   "answers": {
+    "personal": {
+     "full_name": "سارة أحمد",
+     "job_title": "محاسبة",
+     "location": "دمشق",
+     "phone": "+963 944 123 456",
+     "email": "sara@example.com",
+     "link": ""
+    },
+    "summary": {
+     "text": "محاسبة بخبرة."
+    },
+    "experience": [
+     {
+      "job_title": "محاسب",
+      "company": "شركة النور",
+      "start": "03/2021",
+      "end": "05/2026",
+      "current": false,
+      "duties": [
+       "إعداد التقارير"
+      ],
+      "achievements": []
+     }
+    ],
+    "skills": {
+     "items": [
+      "Excel",
+      "SAP",
+      "التقارير المالية"
+     ]
+    },
+    "education": [
+     {
+      "degree": "إجازة في المحاسبة",
+      "institution": "جامعة دمشق",
+      "status": "completed",
+      "year": "2020"
+     }
+    ],
+    "languages": [
+     {
+      "language": "الإنجليزية",
+      "level": "good"
+     }
+    ]
+   },
+   "expect": [],
+   "ok": true
+  },
+  {
+   "name": "day_precision_tomorrow",
+   "template": "experience",
+   "lang": "ar",
+   "now": "2026-05-10T12:00:00Z",
+   "answers": {
+    "personal": {
+     "full_name": "سارة أحمد",
+     "job_title": "محاسبة",
+     "location": "دمشق",
+     "phone": "+963 944 123 456",
+     "email": "sara@example.com",
+     "link": ""
+    },
+    "summary": {
+     "text": "محاسبة بخبرة."
+    },
+    "experience": [
+     {
+      "job_title": "محاسب",
+      "company": "شركة النور",
+      "start": "03/2021",
+      "end": "11/05/2026",
+      "current": false,
+      "duties": [
+       "إعداد التقارير"
+      ],
+      "achievements": []
+     }
+    ],
+    "skills": {
+     "items": [
+      "Excel",
+      "SAP",
+      "التقارير المالية"
+     ]
+    },
+    "education": [
+     {
+      "degree": "إجازة في المحاسبة",
+      "institution": "جامعة دمشق",
+      "status": "completed",
+      "year": "2020"
+     }
+    ],
+    "languages": [
+     {
+      "language": "الإنجليزية",
+      "level": "good"
+     }
+    ]
+   },
+   "expect": [
+    [
+     "experience[0].end",
+     "end_future",
+     "block"
+    ]
+   ],
+   "ok": false
+  },
+  {
+   "name": "mixed_precision_end_year_before_start_month",
+   "template": "experience",
+   "lang": "ar",
+   "now": "2026-12-02T10:00:00Z",
+   "answers": {
+    "personal": {
+     "full_name": "سارة أحمد",
+     "job_title": "محاسبة",
+     "location": "دمشق",
+     "phone": "+963 944 123 456",
+     "email": "sara@example.com",
+     "link": ""
+    },
+    "summary": {
+     "text": "محاسبة بخبرة."
+    },
+    "experience": [
+     {
+      "job_title": "محاسب",
+      "company": "شركة النور",
+      "start": "06/2021",
+      "end": "2020",
+      "current": false,
+      "duties": [
+       "إعداد التقارير"
+      ],
+      "achievements": []
+     }
+    ],
+    "skills": {
+     "items": [
+      "Excel",
+      "SAP",
+      "التقارير المالية"
+     ]
+    },
+    "education": [
+     {
+      "degree": "إجازة في المحاسبة",
+      "institution": "جامعة دمشق",
+      "status": "completed",
+      "year": "2020"
+     }
+    ],
+    "languages": [
+     {
+      "language": "الإنجليزية",
+      "level": "good"
+     }
+    ]
+   },
+   "expect": [
+    [
+     "experience[0].end",
+     "end_before_start",
+     "block"
+    ]
+   ],
+   "ok": false
+  },
+  {
+   "name": "current_job_without_end",
+   "template": "experience",
+   "lang": "ar",
+   "now": "2026-12-02T10:00:00Z",
+   "answers": {
+    "personal": {
+     "full_name": "سارة أحمد",
+     "job_title": "محاسبة",
+     "location": "دمشق",
+     "phone": "+963 944 123 456",
+     "email": "sara@example.com",
+     "link": ""
+    },
+    "summary": {
+     "text": "محاسبة بخبرة."
+    },
+    "experience": [
+     {
+      "job_title": "محاسب",
+      "company": "شركة النور",
+      "start": "03/2021",
+      "end": "",
+      "current": true,
+      "duties": [
+       "إعداد التقارير"
+      ],
+      "achievements": []
+     }
+    ],
+    "skills": {
+     "items": [
+      "Excel",
+      "SAP",
+      "التقارير المالية"
+     ]
+    },
+    "education": [
+     {
+      "degree": "إجازة في المحاسبة",
+      "institution": "جامعة دمشق",
+      "status": "completed",
+      "year": "2020"
+     }
+    ],
+    "languages": [
+     {
+      "language": "الإنجليزية",
+      "level": "good"
+     }
+    ]
+   },
+   "expect": [],
+   "ok": true
+  },
+  {
+   "name": "current_job_ignores_future_end",
+   "template": "experience",
+   "lang": "ar",
+   "now": "2026-12-02T10:00:00Z",
+   "answers": {
+    "personal": {
+     "full_name": "سارة أحمد",
+     "job_title": "محاسبة",
+     "location": "دمشق",
+     "phone": "+963 944 123 456",
+     "email": "sara@example.com",
+     "link": ""
+    },
+    "summary": {
+     "text": "محاسبة بخبرة."
+    },
+    "experience": [
+     {
+      "job_title": "محاسب",
+      "company": "شركة النور",
+      "start": "03/2021",
+      "end": "2029",
+      "current": true,
+      "duties": [
+       "إعداد التقارير"
+      ],
+      "achievements": []
+     }
+    ],
+    "skills": {
+     "items": [
+      "Excel",
+      "SAP",
+      "التقارير المالية"
+     ]
+    },
+    "education": [
+     {
+      "degree": "إجازة في المحاسبة",
+      "institution": "جامعة دمشق",
+      "status": "completed",
+      "year": "2020"
+     }
+    ],
+    "languages": [
+     {
+      "language": "الإنجليزية",
+      "level": "good"
+     }
+    ]
+   },
+   "expect": [],
+   "ok": true
+  },
+  {
+   "name": "invalid_date",
+   "template": "experience",
+   "lang": "ar",
+   "now": "2026-12-02T10:00:00Z",
+   "answers": {
+    "personal": {
+     "full_name": "سارة أحمد",
+     "job_title": "محاسبة",
+     "location": "دمشق",
+     "phone": "+963 944 123 456",
+     "email": "sara@example.com",
+     "link": ""
+    },
+    "summary": {
+     "text": "محاسبة بخبرة."
+    },
+    "experience": [
+     {
+      "job_title": "محاسب",
+      "company": "شركة النور",
+      "start": "13/2020",
+      "end": "08/2024",
+      "current": false,
+      "duties": [
+       "إعداد التقارير"
+      ],
+      "achievements": []
+     }
+    ],
+    "skills": {
+     "items": [
+      "Excel",
+      "SAP",
+      "التقارير المالية"
+     ]
+    },
+    "education": [
+     {
+      "degree": "إجازة في المحاسبة",
+      "institution": "جامعة دمشق",
+      "status": "completed",
+      "year": "2020"
+     }
+    ],
+    "languages": [
+     {
+      "language": "الإنجليزية",
+      "level": "good"
+     }
+    ]
+   },
+   "expect": [
+    [
+     "experience[0].start",
+     "date_invalid",
+     "block"
+    ]
+   ],
+   "ok": false
+  },
+  {
+   "name": "missing_end_not_current",
+   "template": "experience",
+   "lang": "ar",
+   "now": "2026-12-02T10:00:00Z",
+   "answers": {
+    "personal": {
+     "full_name": "سارة أحمد",
+     "job_title": "محاسبة",
+     "location": "دمشق",
+     "phone": "+963 944 123 456",
+     "email": "sara@example.com",
+     "link": ""
+    },
+    "summary": {
+     "text": "محاسبة بخبرة."
+    },
+    "experience": [
+     {
+      "job_title": "محاسب",
+      "company": "شركة النور",
+      "start": "03/2021",
+      "end": "",
+      "current": false,
+      "duties": [
+       "إعداد التقارير"
+      ],
+      "achievements": []
+     }
+    ],
+    "skills": {
+     "items": [
+      "Excel",
+      "SAP",
+      "التقارير المالية"
+     ]
+    },
+    "education": [
+     {
+      "degree": "إجازة في المحاسبة",
+      "institution": "جامعة دمشق",
+      "status": "completed",
+      "year": "2020"
+     }
+    ],
+    "languages": [
+     {
+      "language": "الإنجليزية",
+      "level": "good"
+     }
+    ]
+   },
+   "expect": [
+    [
+     "experience[0].end",
+     "required",
+     "block"
+    ]
+   ],
+   "ok": false
+  },
+  {
+   "name": "missing_duties_experience_template",
+   "template": "experience",
+   "lang": "ar",
+   "now": "2026-12-02T10:00:00Z",
+   "answers": {
+    "personal": {
+     "full_name": "سارة أحمد",
+     "job_title": "محاسبة",
+     "location": "دمشق",
+     "phone": "+963 944 123 456",
+     "email": "sara@example.com",
+     "link": ""
+    },
+    "summary": {
+     "text": "محاسبة بخبرة."
+    },
+    "experience": [
+     {
+      "job_title": "محاسب",
+      "company": "شركة النور",
+      "start": "03/2021",
+      "end": "08/2024",
+      "current": false,
+      "duties": [],
+      "achievements": []
+     }
+    ],
+    "skills": {
+     "items": [
+      "Excel",
+      "SAP",
+      "التقارير المالية"
+     ]
+    },
+    "education": [
+     {
+      "degree": "إجازة في المحاسبة",
+      "institution": "جامعة دمشق",
+      "status": "completed",
+      "year": "2020"
+     }
+    ],
+    "languages": [
+     {
+      "language": "الإنجليزية",
+      "level": "good"
+     }
+    ]
+   },
+   "expect": [
+    [
+     "experience[0].duties",
+     "required",
+     "block"
+    ]
+   ],
+   "ok": false
+  },
+  {
+   "name": "expected_graduation_future_ok",
+   "template": "experience",
+   "lang": "ar",
+   "now": "2026-12-02T10:00:00Z",
+   "answers": {
+    "personal": {
+     "full_name": "سارة أحمد",
+     "job_title": "محاسبة",
+     "location": "دمشق",
+     "phone": "+963 944 123 456",
+     "email": "sara@example.com",
+     "link": ""
+    },
+    "summary": {
+     "text": "محاسبة بخبرة."
+    },
+    "experience": [
+     {
+      "job_title": "محاسب",
+      "company": "شركة النور",
+      "start": "03/2021",
+      "end": "08/2024",
+      "current": false,
+      "duties": [
+       "إعداد التقارير"
+      ],
+      "achievements": []
+     }
+    ],
+    "skills": {
+     "items": [
+      "Excel",
+      "SAP",
+      "التقارير المالية"
+     ]
+    },
+    "education": [
+     {
+      "degree": "إجازة في المحاسبة",
+      "institution": "جامعة دمشق",
+      "status": "expected",
+      "year": "2027"
+     }
+    ],
+    "languages": [
+     {
+      "language": "الإنجليزية",
+      "level": "good"
+     }
+    ]
+   },
+   "expect": [],
+   "ok": true
+  },
+  {
+   "name": "completed_future_year",
+   "template": "experience",
+   "lang": "ar",
+   "now": "2026-12-02T10:00:00Z",
+   "answers": {
+    "personal": {
+     "full_name": "سارة أحمد",
+     "job_title": "محاسبة",
+     "location": "دمشق",
+     "phone": "+963 944 123 456",
+     "email": "sara@example.com",
+     "link": ""
+    },
+    "summary": {
+     "text": "محاسبة بخبرة."
+    },
+    "experience": [
+     {
+      "job_title": "محاسب",
+      "company": "شركة النور",
+      "start": "03/2021",
+      "end": "08/2024",
+      "current": false,
+      "duties": [
+       "إعداد التقارير"
+      ],
+      "achievements": []
+     }
+    ],
+    "skills": {
+     "items": [
+      "Excel",
+      "SAP",
+      "التقارير المالية"
+     ]
+    },
+    "education": [
+     {
+      "degree": "إجازة في المحاسبة",
+      "institution": "جامعة دمشق",
+      "status": "completed",
+      "year": "2028"
+     }
+    ],
+    "languages": [
+     {
+      "language": "الإنجليزية",
+      "level": "good"
+     }
+    ]
+   },
+   "expect": [
+    [
+     "education[0].year",
+     "year_future",
+     "block"
+    ]
+   ],
+   "ok": false
+  },
+  {
+   "name": "expected_without_year",
+   "template": "experience",
+   "lang": "ar",
+   "now": "2026-12-02T10:00:00Z",
+   "answers": {
+    "personal": {
+     "full_name": "سارة أحمد",
+     "job_title": "محاسبة",
+     "location": "دمشق",
+     "phone": "+963 944 123 456",
+     "email": "sara@example.com",
+     "link": ""
+    },
+    "summary": {
+     "text": "محاسبة بخبرة."
+    },
+    "experience": [
+     {
+      "job_title": "محاسب",
+      "company": "شركة النور",
+      "start": "03/2021",
+      "end": "08/2024",
+      "current": false,
+      "duties": [
+       "إعداد التقارير"
+      ],
+      "achievements": []
+     }
+    ],
+    "skills": {
+     "items": [
+      "Excel",
+      "SAP",
+      "التقارير المالية"
+     ]
+    },
+    "education": [
+     {
+      "degree": "إجازة في المحاسبة",
+      "institution": "جامعة دمشق",
+      "status": "expected",
+      "year": ""
+     }
+    ],
+    "languages": [
+     {
+      "language": "الإنجليزية",
+      "level": "good"
+     }
+    ]
+   },
+   "expect": [
+    [
+     "education[0].year",
+     "required",
+     "block"
+    ]
+   ],
+   "ok": false
+  },
+  {
+   "name": "expected_in_past_clarify",
+   "template": "experience",
+   "lang": "ar",
+   "now": "2026-12-02T10:00:00Z",
+   "answers": {
+    "personal": {
+     "full_name": "سارة أحمد",
+     "job_title": "محاسبة",
+     "location": "دمشق",
+     "phone": "+963 944 123 456",
+     "email": "sara@example.com",
+     "link": ""
+    },
+    "summary": {
+     "text": "محاسبة بخبرة."
+    },
+    "experience": [
+     {
+      "job_title": "محاسب",
+      "company": "شركة النور",
+      "start": "03/2021",
+      "end": "08/2024",
+      "current": false,
+      "duties": [
+       "إعداد التقارير"
+      ],
+      "achievements": []
+     }
+    ],
+    "skills": {
+     "items": [
+      "Excel",
+      "SAP",
+      "التقارير المالية"
+     ]
+    },
+    "education": [
+     {
+      "degree": "إجازة في المحاسبة",
+      "institution": "جامعة دمشق",
+      "status": "expected",
+      "year": "2020"
+     }
+    ],
+    "languages": [
+     {
+      "language": "الإنجليزية",
+      "level": "good"
+     }
+    ]
+   },
+   "expect": [
+    [
+     "education[0].year",
+     "expected_in_past",
+     "clarify"
+    ]
+   ],
+   "ok": true
+  },
+  {
+   "name": "expected_too_far",
+   "template": "experience",
+   "lang": "ar",
+   "now": "2026-12-02T10:00:00Z",
+   "answers": {
+    "personal": {
+     "full_name": "سارة أحمد",
+     "job_title": "محاسبة",
+     "location": "دمشق",
+     "phone": "+963 944 123 456",
+     "email": "sara@example.com",
+     "link": ""
+    },
+    "summary": {
+     "text": "محاسبة بخبرة."
+    },
+    "experience": [
+     {
+      "job_title": "محاسب",
+      "company": "شركة النور",
+      "start": "03/2021",
+      "end": "08/2024",
+      "current": false,
+      "duties": [
+       "إعداد التقارير"
+      ],
+      "achievements": []
+     }
+    ],
+    "skills": {
+     "items": [
+      "Excel",
+      "SAP",
+      "التقارير المالية"
+     ]
+    },
+    "education": [
+     {
+      "degree": "إجازة في المحاسبة",
+      "institution": "جامعة دمشق",
+      "status": "expected",
+      "year": "2040"
+     }
+    ],
+    "languages": [
+     {
+      "language": "الإنجليزية",
+      "level": "good"
+     }
+    ]
+   },
+   "expect": [
+    [
+     "education[0].year",
+     "expected_too_far",
+     "block"
+    ]
+   ],
+   "ok": false
+  },
+  {
+   "name": "optional_empty_summary_ok",
+   "template": "experience",
+   "lang": "ar",
+   "now": "2026-12-02T10:00:00Z",
+   "answers": {
+    "personal": {
+     "full_name": "سارة أحمد",
+     "job_title": "محاسبة",
+     "location": "دمشق",
+     "phone": "+963 944 123 456",
+     "email": "sara@example.com",
+     "link": ""
+    },
+    "summary": {
+     "text": ""
+    },
+    "experience": [
+     {
+      "job_title": "محاسب",
+      "company": "شركة النور",
+      "start": "03/2021",
+      "end": "08/2024",
+      "current": false,
+      "duties": [
+       "إعداد التقارير"
+      ],
+      "achievements": []
+     }
+    ],
+    "skills": {
+     "items": [
+      "Excel",
+      "SAP",
+      "التقارير المالية"
+     ]
+    },
+    "education": [
+     {
+      "degree": "إجازة في المحاسبة",
+      "institution": "جامعة دمشق",
+      "status": "completed",
+      "year": "2020"
+     }
+    ],
+    "languages": [
+     {
+      "language": "الإنجليزية",
+      "level": "good"
+     }
+    ]
+   },
+   "expect": [],
+   "ok": true
+  },
+  {
+   "name": "skills_min_three",
+   "template": "experience",
+   "lang": "ar",
+   "now": "2026-12-02T10:00:00Z",
+   "answers": {
+    "personal": {
+     "full_name": "سارة أحمد",
+     "job_title": "محاسبة",
+     "location": "دمشق",
+     "phone": "+963 944 123 456",
+     "email": "sara@example.com",
+     "link": ""
+    },
+    "summary": {
+     "text": "محاسبة بخبرة."
+    },
+    "experience": [
+     {
+      "job_title": "محاسب",
+      "company": "شركة النور",
+      "start": "03/2021",
+      "end": "08/2024",
+      "current": false,
+      "duties": [
+       "إعداد التقارير"
+      ],
+      "achievements": []
+     }
+    ],
+    "skills": {
+     "items": [
+      "Excel",
+      "excel"
+     ]
+    },
+    "education": [
+     {
+      "degree": "إجازة في المحاسبة",
+      "institution": "جامعة دمشق",
+      "status": "completed",
+      "year": "2020"
+     }
+    ],
+    "languages": [
+     {
+      "language": "الإنجليزية",
+      "level": "good"
+     }
+    ]
+   },
+   "expect": [
+    [
+     "skills.items",
+     "min_items",
+     "block"
+    ]
+   ],
+   "ok": false
+  },
+  {
+   "name": "bad_language_level",
+   "template": "experience",
+   "lang": "ar",
+   "now": "2026-12-02T10:00:00Z",
+   "answers": {
+    "personal": {
+     "full_name": "سارة أحمد",
+     "job_title": "محاسبة",
+     "location": "دمشق",
+     "phone": "+963 944 123 456",
+     "email": "sara@example.com",
+     "link": ""
+    },
+    "summary": {
+     "text": "محاسبة بخبرة."
+    },
+    "experience": [
+     {
+      "job_title": "محاسب",
+      "company": "شركة النور",
+      "start": "03/2021",
+      "end": "08/2024",
+      "current": false,
+      "duties": [
+       "إعداد التقارير"
+      ],
+      "achievements": []
+     }
+    ],
+    "skills": {
+     "items": [
+      "Excel",
+      "SAP",
+      "التقارير المالية"
+     ]
+    },
+    "education": [
+     {
+      "degree": "إجازة في المحاسبة",
+      "institution": "جامعة دمشق",
+      "status": "completed",
+      "year": "2020"
+     }
+    ],
+    "languages": [
+     {
+      "language": "الإنجليزية",
+      "level": "fluent"
+     }
+    ]
+   },
+   "expect": [
+    [
+     "languages[0].level",
+     "level_invalid",
+     "block"
+    ]
+   ],
+   "ok": false
+  },
+  {
+   "name": "link_must_be_https",
+   "template": "experience",
+   "lang": "ar",
+   "now": "2026-12-02T10:00:00Z",
+   "answers": {
+    "personal": {
+     "full_name": "سارة أحمد",
+     "job_title": "محاسبة",
+     "location": "دمشق",
+     "phone": "+963 944 123 456",
+     "email": "sara@example.com",
+     "link": "http://x.com"
+    },
+    "summary": {
+     "text": "محاسبة بخبرة."
+    },
+    "experience": [
+     {
+      "job_title": "محاسب",
+      "company": "شركة النور",
+      "start": "03/2021",
+      "end": "08/2024",
+      "current": false,
+      "duties": [
+       "إعداد التقارير"
+      ],
+      "achievements": []
+     }
+    ],
+    "skills": {
+     "items": [
+      "Excel",
+      "SAP",
+      "التقارير المالية"
+     ]
+    },
+    "education": [
+     {
+      "degree": "إجازة في المحاسبة",
+      "institution": "جامعة دمشق",
+      "status": "completed",
+      "year": "2020"
+     }
+    ],
+    "languages": [
+     {
+      "language": "الإنجليزية",
+      "level": "good"
+     }
+    ]
+   },
+   "expect": [
+    [
+     "personal.link",
+     "link_invalid",
+     "block"
+    ]
+   ],
+   "ok": false
+  },
+  {
+   "name": "summary_too_long",
+   "template": "experience",
+   "lang": "ar",
+   "now": "2026-12-02T10:00:00Z",
+   "answers": {
+    "personal": {
+     "full_name": "سارة أحمد",
+     "job_title": "محاسبة",
+     "location": "دمشق",
+     "phone": "+963 944 123 456",
+     "email": "sara@example.com",
+     "link": ""
+    },
+    "summary": {
+     "text": "ااااااااااااااااااااااااااااااااااااااااااااااااااااااااااااااااااااااااااااااااااااااااااااااااااااااااااااااااااااااااااااااااااااااااااااااااااااااااااااااااااااااااااااااااااااااااااااااااااااااااااااااااااااااااااااااااااااااااااااااااااااااااااااااااااااااااااااااااااااااااااااااااااااااااااااااااااااااااااااااااااااااااااااااااااااااااااااااااااااااااااااااااااااااااااااااااااااااااااااااااااااااااااااااااااااااااااااااااااااااااااااااااااااااااااااااااااااااااااااااااااااااااااااااااااااااااااااااااااااااااااااااااااااااااااااااااااااااااااااااااااااااااااااااااااااااااااااااااااااااااااااااااااااااااااااااااااااااااااااااااااااااااااااااااااااااااااااااااااااااااااااااااااااااااااااااااااااااااااااااااااااااااااااااااااااااااااااااااااااااااااااااااااااااااااااااااااااااااااااااااا"
+    },
+    "experience": [
+     {
+      "job_title": "محاسب",
+      "company": "شركة النور",
+      "start": "03/2021",
+      "end": "08/2024",
+      "current": false,
+      "duties": [
+       "إعداد التقارير"
+      ],
+      "achievements": []
+     }
+    ],
+    "skills": {
+     "items": [
+      "Excel",
+      "SAP",
+      "التقارير المالية"
+     ]
+    },
+    "education": [
+     {
+      "degree": "إجازة في المحاسبة",
+      "institution": "جامعة دمشق",
+      "status": "completed",
+      "year": "2020"
+     }
+    ],
+    "languages": [
+     {
+      "language": "الإنجليزية",
+      "level": "good"
+     }
+    ]
+   },
+   "expect": [
+    [
+     "summary.text",
+     "too_long",
+     "block"
+    ]
+   ],
+   "ok": false
+  },
+  {
+   "name": "control_char",
+   "template": "experience",
+   "lang": "ar",
+   "now": "2026-12-02T10:00:00Z",
+   "answers": {
+    "personal": {
+     "full_name": "سارة أحمد",
+     "job_title": "محاسبة",
+     "location": "دمشق\u0007",
+     "phone": "+963 944 123 456",
+     "email": "sara@example.com",
+     "link": ""
+    },
+    "summary": {
+     "text": "محاسبة بخبرة."
+    },
+    "experience": [
+     {
+      "job_title": "محاسب",
+      "company": "شركة النور",
+      "start": "03/2021",
+      "end": "08/2024",
+      "current": false,
+      "duties": [
+       "إعداد التقارير"
+      ],
+      "achievements": []
+     }
+    ],
+    "skills": {
+     "items": [
+      "Excel",
+      "SAP",
+      "التقارير المالية"
+     ]
+    },
+    "education": [
+     {
+      "degree": "إجازة في المحاسبة",
+      "institution": "جامعة دمشق",
+      "status": "completed",
+      "year": "2020"
+     }
+    ],
+    "languages": [
+     {
+      "language": "الإنجليزية",
+      "level": "good"
+     }
+    ]
+   },
+   "expect": [
+    [
+     "personal.location",
+     "control_chars",
+     "block"
+    ]
+   ],
+   "ok": false
+  },
+  {
+   "name": "education_template_skip_experience",
+   "template": "education",
+   "lang": "ar",
+   "now": "2026-12-02T10:00:00Z",
+   "answers": {
+    "personal": {
+     "full_name": "سارة أحمد",
+     "job_title": "محاسبة",
+     "location": "دمشق",
+     "phone": "+963 944 123 456",
+     "email": "sara@example.com",
+     "link": ""
+    },
+    "summary": {
+     "text": "محاسبة بخبرة."
+    },
+    "skills": {
+     "items": [
+      "Excel",
+      "SAP",
+      "التقارير المالية"
+     ]
+    },
+    "education": [
+     {
+      "degree": "إجازة في المحاسبة",
+      "institution": "جامعة دمشق",
+      "status": "completed",
+      "year": "2020"
+     }
+    ],
+    "languages": [
+     {
+      "language": "الإنجليزية",
+      "level": "good"
+     }
+    ],
+    "certifications": [
+     {
+      "name": "PMP",
+      "issuer": "PMI",
+      "year": "2022"
+     }
+    ]
+   },
+   "expect": [],
+   "ok": true
+  },
+  {
+   "name": "education_template_cert_future",
+   "template": "education",
+   "lang": "ar",
+   "now": "2026-12-02T10:00:00Z",
+   "answers": {
+    "personal": {
+     "full_name": "سارة أحمد",
+     "job_title": "محاسبة",
+     "location": "دمشق",
+     "phone": "+963 944 123 456",
+     "email": "sara@example.com",
+     "link": ""
+    },
+    "summary": {
+     "text": "محاسبة بخبرة."
+    },
+    "skills": {
+     "items": [
+      "Excel",
+      "SAP",
+      "التقارير المالية"
+     ]
+    },
+    "education": [
+     {
+      "degree": "إجازة في المحاسبة",
+      "institution": "جامعة دمشق",
+      "status": "completed",
+      "year": "2020"
+     }
+    ],
+    "languages": [
+     {
+      "language": "الإنجليزية",
+      "level": "good"
+     }
+    ],
+    "certifications": [
+     {
+      "name": "PMP",
+      "issuer": "PMI",
+      "year": "2030"
+     }
+    ]
+   },
+   "expect": [
+    [
+     "certifications[0].year",
+     "year_future",
+     "block"
+    ]
+   ],
+   "ok": false
+  },
+  {
+   "name": "projects_template_valid",
+   "template": "skills_projects",
+   "lang": "ar",
+   "now": "2026-12-02T10:00:00Z",
+   "answers": {
+    "personal": {
+     "full_name": "سارة أحمد",
+     "job_title": "محاسبة",
+     "location": "دمشق",
+     "phone": "+963 944 123 456",
+     "email": "sara@example.com",
+     "link": ""
+    },
+    "summary": {
+     "text": "محاسبة بخبرة."
+    },
+    "skills": {
+     "items": [
+      "Python",
+      "SQL",
+      "Git",
+      "Docker",
+      "Linux"
+     ]
+    },
+    "education": [
+     {
+      "degree": "إجازة في المحاسبة",
+      "institution": "جامعة دمشق",
+      "status": "completed",
+      "year": "2020"
+     }
+    ],
+    "languages": [
+     {
+      "language": "الإنجليزية",
+      "level": "good"
+     }
+    ],
+    "projects": [
+     {
+      "name": "نظام مخزون",
+      "role": "مطور",
+      "tools": [
+       "Python"
+      ],
+      "outcomes": [
+       "أُطلق النظام"
+      ],
+      "link": ""
+     }
+    ]
+   },
+   "expect": [],
+   "ok": true
+  },
+  {
+   "name": "projects_need_outcomes",
+   "template": "skills_projects",
+   "lang": "ar",
+   "now": "2026-12-02T10:00:00Z",
+   "answers": {
+    "personal": {
+     "full_name": "سارة أحمد",
+     "job_title": "محاسبة",
+     "location": "دمشق",
+     "phone": "+963 944 123 456",
+     "email": "sara@example.com",
+     "link": ""
+    },
+    "summary": {
+     "text": "محاسبة بخبرة."
+    },
+    "skills": {
+     "items": [
+      "Python",
+      "SQL",
+      "Git",
+      "Docker",
+      "Linux"
+     ]
+    },
+    "education": [
+     {
+      "degree": "إجازة في المحاسبة",
+      "institution": "جامعة دمشق",
+      "status": "completed",
+      "year": "2020"
+     }
+    ],
+    "languages": [
+     {
+      "language": "الإنجليزية",
+      "level": "good"
+     }
+    ],
+    "projects": [
+     {
+      "name": "نظام مخزون",
+      "role": "مطور",
+      "tools": [
+       "Python"
+      ],
+      "outcomes": [],
+      "link": ""
+     }
+    ]
+   },
+   "expect": [
+    [
+     "projects[0].outcomes",
+     "required",
+     "block"
+    ]
+   ],
+   "ok": false
+  },
+  {
+   "name": "projects_template_skills_min_five",
+   "template": "skills_projects",
+   "lang": "ar",
+   "now": "2026-12-02T10:00:00Z",
+   "answers": {
+    "personal": {
+     "full_name": "سارة أحمد",
+     "job_title": "محاسبة",
+     "location": "دمشق",
+     "phone": "+963 944 123 456",
+     "email": "sara@example.com",
+     "link": ""
+    },
+    "summary": {
+     "text": "محاسبة بخبرة."
+    },
+    "skills": {
+     "items": [
+      "Python",
+      "SQL"
+     ]
+    },
+    "education": [
+     {
+      "degree": "إجازة في المحاسبة",
+      "institution": "جامعة دمشق",
+      "status": "completed",
+      "year": "2020"
+     }
+    ],
+    "languages": [
+     {
+      "language": "الإنجليزية",
+      "level": "good"
+     }
+    ],
+    "projects": [
+     {
+      "name": "نظام مخزون",
+      "role": "مطور",
+      "tools": [
+       "Python"
+      ],
+      "outcomes": [
+       "أُطلق النظام"
+      ],
+      "link": ""
+     }
+    ]
+   },
+   "expect": [
+    [
+     "skills.items",
+     "min_items",
+     "block"
+    ]
+   ],
+   "ok": false
+  },
+  {
+   "name": "experience_template_requires_job",
+   "template": "experience",
+   "lang": "ar",
+   "now": "2026-12-02T10:00:00Z",
+   "answers": {
+    "personal": {
+     "full_name": "سارة أحمد",
+     "job_title": "محاسبة",
+     "location": "دمشق",
+     "phone": "+963 944 123 456",
+     "email": "sara@example.com",
+     "link": ""
+    },
+    "summary": {
+     "text": "محاسبة بخبرة."
+    },
+    "skills": {
+     "items": [
+      "Excel",
+      "SAP",
+      "التقارير المالية"
+     ]
+    },
+    "education": [
+     {
+      "degree": "إجازة في المحاسبة",
+      "institution": "جامعة دمشق",
+      "status": "completed",
+      "year": "2020"
+     }
+    ],
+    "languages": [
+     {
+      "language": "الإنجليزية",
+      "level": "good"
+     }
+    ]
+   },
+   "expect": [
+    [
+     "experience",
+     "min_items",
+     "block"
+    ]
+   ],
+   "ok": false
+  }
+ ]
+}

@@ -11,6 +11,8 @@ import requests
 
 import canva_oauth
 import cv_intake
+import cv_settings
+from cv_render import RenderError
 from database import transaction
 
 REQUIRED = ("GEMINI_API_KEY", "SUPABASE_URL", "SUPABASE_SERVICE_ROLE_KEY",
@@ -26,11 +28,22 @@ LABELS = {
     "autofill": "Supabase → Canva · تجهيز القالب",
     "design": "Canva · انتظار التصميم", "export": "Canva · بدء تصدير PDF",
     "pdf": "Canva · انتظار PDF", "ready": "PDF جاهز للمراجعة",
+    "generate": "المولّد المحلي · إنشاء PDF وWord", "deliver": "تيليغرام · إرسال الملفين للعميل",
+    "hold": "الملفان جاهزان بانتظار موافقتك",
 }
+LOCAL_STAGES = ("generate", "deliver", "hold")
+
+
+def cv_intake_open_states():
+    return ("cv_details", "cv_work")
 
 
 class Pending(Exception):
     pass
+
+
+class DeliveryRetry(Exception):
+    """تيليغرام رفض إرسال ملف رفضاً مؤكداً (أو لم يتوفر العميل): تُعاد المحاولة بتأخير."""
 
 
 class Uncertain(Exception):
@@ -55,7 +68,7 @@ def init(conn):
 
 
 def missing_settings(stage=None):
-    if stage == "review":
+    if stage == "review" or stage in LOCAL_STAGES:
         return []
     if stage == "rewrite":
         return [] if os.getenv("GEMINI_API_KEY") else ["GEMINI_API_KEY"]
@@ -364,8 +377,24 @@ def download(url):
     return bytes(data)
 
 
+RENDER_REASONS = {
+    "render_unavailable": "مكتبة reportlab غير مثبتة. أضفها إلى requirements.txt",
+    "font_unavailable": "ملف الخط غير متاح. تحقق من مجلد fonts",
+    "template_unknown": "القالب المحفوظ غير موجود (لم يُبدَّل قالب العميل بصمت)",
+    "bad_export": "بيانات الطلب المحفوظة غير صالحة للتوليد",
+}
+
+
+def generate_stage(oid, payload):
+    import cv_outputs
+    cv_outputs.generate(oid, json.loads(payload))
+    return {"stage": "deliver" if cv_settings.auto_deliver() else "hold"}
+
+
 def run_stage(row, source):
     oid, stage = row["order_id"], row["stage"]
+    if stage == "generate":
+        return generate_stage(oid, source)
     if stage == "rewrite":
         organized = rewrite(json.loads(source))
         return {"stage": "review", "organized": json.dumps(organized, ensure_ascii=False)}
@@ -387,6 +416,10 @@ def run_stage(row, source):
 
 
 def failure_detail(stage, error):
+    if isinstance(error, RenderError):
+        return "المولّد المحلي · " + RENDER_REASONS.get(error.code, error.code)
+    if stage in ("generate", "deliver"):
+        return ("المولّد المحلي" if stage == "generate" else "تيليغرام") + f" · {type(error).__name__}"
     request_url = getattr(getattr(error, "request", None), "url", "") or ""
     path = urlsplit(request_url).path
     provider = "Gemini" if stage == "rewrite" else "Canva"
@@ -416,8 +449,9 @@ def failure_detail(stage, error):
     return f"{provider} · تحقق من الإعدادات أو تنسيق الرد"
 
 
-def tick():
-    stages = [stage for stage in LABELS if stage != "review" and not missing_settings(stage)]
+def tick(bot=None):
+    stages = [stage for stage in LABELS if stage not in ("review", "hold") and not missing_settings(stage)
+              and (stage != "deliver" or bot is not None)]
     if not stages:
         return
     now = int(time.time())
@@ -449,6 +483,17 @@ def tick():
             checkpoint(oid, "ready", json.loads(row["organized"]), canva_job=row["canva_job"],
                        design_id=row["design_id"], export_job=row["export_job"])
             updates = {"error": "done", "last_failure": None}
+        elif row["stage"] == "deliver":
+            import cv_outputs
+            outcome = cv_outputs.deliver(bot, oid)
+            if outcome == "done":
+                updates = {"error": "done", "last_failure": None}
+            elif outcome == "uncertain":
+                updates = {"error": "uncertain", "last_failure": "تيليغرام · إرسال أحد الملفين غير مؤكد. لا يُعاد الإرسال قبل قرارك"}
+            elif outcome == "order":
+                updates = {"error": "done", "last_failure": "الطلب لم يعد مفتوحاً (مُسترد أو مُغلق)"}
+            else:
+                raise DeliveryRetry
         else:
             if row["stage"] in {"design", "export", "pdf"}:
                 checkpoint(oid, row["stage"], json.loads(row["organized"]),
@@ -462,15 +507,24 @@ def tick():
         attempts = row["attempts"] + 1
         updates = {"attempts": attempts, "due": now + 15, "error": "failed" if attempts >= 20 else None,
                    "last_failure": "Canva · تجاوز مهلة انتظار اكتمال المهمة" if attempts >= 20 else None}
-    except (requests.RequestException, ValueError, cv_intake.Invalid, KeyError, TypeError, IndexError, OSError) as error:
+    except (requests.RequestException, ValueError, cv_intake.Invalid, KeyError, TypeError, IndexError, OSError, RenderError, DeliveryRetry) as error:
         attempts = row["attempts"] + 1
+        # أخطاء لا تُصلحها إعادة المحاولة (قالب محفوظ مفقود، تصدير تالف، خط ناقص) تتوقف فوراً ليراها الأدمن
+        permanent = isinstance(error, RenderError) and error.code in ("template_unknown", "bad_export", "font_unavailable")
         updates = {"attempts": attempts, "due": now + 15 * attempts,
-                   "error": "failed" if attempts >= 3 else "retry",
+                   "error": "failed" if attempts >= 3 or permanent else "retry",
                    "last_failure": failure_detail(row["stage"], error)}
     updates["working"] = None
     with transaction(write=True) as conn:
         updated = conn.execute(f"UPDATE cv_pipeline SET {','.join(f'{key}=?' for key in updates)} "
                                "WHERE order_id=? AND working=?", (*updates.values(), oid, now)).rowcount
+        if updated and row["stage"] in LOCAL_STAGES:
+            what = "hold" if updates.get("stage") == "hold" else updates.get("error") if updates.get("error") in ("failed", "uncertain") else None
+            if what:
+                from app_settings import ADMIN_ID
+                if ADMIN_ID:
+                    conn.execute("INSERT OR IGNORE INTO push_queue(uid,kind,ref,unique_key) VALUES(?,'cv_local',?,?)",
+                                 (ADMIN_ID, f"{oid}:{what}", f"cv_local:{oid}:{what}:{int(time.time()) // 3600}"))
         if updated and row["stage"] == "rewrite" and (updates.get("stage") == "review" or updates.get("error") == "failed"):
             from app_settings import ADMIN_ID
             conn.execute("""INSERT OR IGNORE INTO push_queue(uid,kind,ref,unique_key) VALUES(?,'cv_review',?,?)""",
@@ -552,3 +606,41 @@ def pdf_file(oid):
     file = BytesIO(row["pdf"])
     file.name = f"cv_order_{oid}.pdf"
     return file
+
+
+# ───────────────────────── المسار المحلي: إجراءات الأدمن ─────────────────────────
+
+def _outputs_sent(conn, oid):
+    return bool(conn.execute("SELECT 1 FROM cv_outputs WHERE order_id=? AND state IN ('sending','uncertain','sent')", (oid,)).fetchone())
+
+
+def use_local(oid, actor=None):
+    """يحوّل طلباً (حتى القديم v1) إلى التوليد المحلي. لا يعمل بعد إرسال أي ملف ولا أثناء عمل مرحلة."""
+    import commerce_db as store
+    with transaction(write=True) as conn:
+        if not eligible(conn, oid) or _outputs_sent(conn, oid):
+            return False
+        conn.execute("INSERT OR IGNORE INTO cv_pipeline(order_id) VALUES(?)", (oid,))
+        changed = conn.execute("""UPDATE cv_pipeline SET stage='generate',error=NULL,last_failure=NULL,attempts=0,due=0
+            WHERE order_id=? AND (working IS NULL OR working<?) AND stage!='design' AND stage!='export' AND stage!='pdf'
+              AND NOT (stage='autofill' AND error='uncertain')""", (oid, int(time.time()) - 300)).rowcount
+        if changed:
+            store.audit(conn, "cv_use_local", actor, oid)
+        return bool(changed)
+
+
+def release_hold(oid, actor=None):
+    import commerce_db as store
+    with transaction(write=True) as conn:
+        changed = eligible(conn, oid) and conn.execute("""UPDATE cv_pipeline SET stage='deliver',error=NULL,last_failure=NULL,attempts=0,due=0
+            WHERE order_id=? AND stage='hold'""", (oid,)).rowcount
+        if changed:
+            store.audit(conn, "cv_release_files", actor, oid)
+        return bool(changed)
+
+
+def resume_after_confirm(oid):
+    """بعد قرار الأدمن في ملف غير مؤكد: يعيد مرحلة الإرسال لتكمل الملف الناقص."""
+    with transaction(write=True) as conn:
+        return bool(eligible(conn, oid) and conn.execute("""UPDATE cv_pipeline SET stage='deliver',error=NULL,last_failure=NULL,attempts=0,due=0
+            WHERE order_id=? AND stage='deliver' AND (working IS NULL OR working<?)""", (oid, int(time.time()) - 300)).rowcount)

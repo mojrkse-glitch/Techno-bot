@@ -1,0 +1,846 @@
+{
+ "spec_version": 1,
+ "languages": [
+  "ar",
+  "en"
+ ],
+ "max_answers_bytes": 60000,
+ "sections": {
+  "personal": {
+   "title": {
+    "ar": "المعلومات الشخصية",
+    "en": "Personal information"
+   },
+   "repeat": false,
+   "fields": [
+    {
+     "id": "full_name",
+     "label": {
+      "ar": "الاسم الكامل",
+      "en": "Full name"
+     },
+     "type": "text",
+     "max": 120,
+     "required": true,
+     "why": {
+      "ar": "يظهر في أعلى السيرة.",
+      "en": "Shown at the top of the résumé."
+     },
+     "example": {
+      "ar": "سارة أحمد",
+      "en": "Sara Ahmed"
+     }
+    },
+    {
+     "id": "job_title",
+     "label": {
+      "ar": "المسمّى الوظيفي المستهدف",
+      "en": "Target job title"
+     },
+     "type": "text",
+     "max": 120,
+     "required": true,
+     "why": {
+      "ar": "يحدد توجّه السيرة ويقرؤه أصحاب العمل أولاً.",
+      "en": "Sets the résumé's direction and is read first."
+     },
+     "example": {
+      "ar": "محاسبة",
+      "en": "Accountant"
+     }
+    },
+    {
+     "id": "location",
+     "label": {
+      "ar": "المدينة والبلد",
+      "en": "City and country"
+     },
+     "type": "text",
+     "max": 120,
+     "required": true,
+     "example": {
+      "ar": "دمشق، سوريا",
+      "en": "Damascus, Syria"
+     }
+    },
+    {
+     "id": "phone",
+     "label": {
+      "ar": "الهاتف مع رمز الدولة",
+      "en": "Phone with country code"
+     },
+     "type": "tel",
+     "max": 40,
+     "required": true,
+     "why": {
+      "ar": "ليتواصل معك أصحاب العمل مباشرة.",
+      "en": "So employers can reach you directly."
+     },
+     "example": {
+      "ar": "+963 9xx xxx xxx",
+      "en": "+971 5x xxx xxxx"
+     }
+    },
+    {
+     "id": "email",
+     "label": {
+      "ar": "البريد الإلكتروني",
+      "en": "Email"
+     },
+     "type": "email",
+     "max": 254,
+     "required": true,
+     "example": {
+      "ar": "name@example.com",
+      "en": "name@example.com"
+     }
+    },
+    {
+     "id": "link",
+     "label": {
+      "ar": "رابط LinkedIn أو معرض أعمال (اختياري)",
+      "en": "LinkedIn or portfolio link (optional)"
+     },
+     "type": "url",
+     "max": 200,
+     "required": false,
+     "example": {
+      "ar": "https://www.linkedin.com/in/name",
+      "en": "https://www.linkedin.com/in/name"
+     }
+    }
+   ]
+  },
+  "summary": {
+   "title": {
+    "ar": "الملخص المهني",
+    "en": "Professional summary"
+   },
+   "repeat": false,
+   "fields": [
+    {
+     "id": "text",
+     "label": {
+      "ar": "الملخص المهني",
+      "en": "Professional summary"
+     },
+     "type": "textarea",
+     "max": 800,
+     "required": false,
+     "why": {
+      "ar": "جملتان أو ثلاث عن خبرتك وما تقدمه. لا تكتب أرقاماً أو شهادات لا تملكها.",
+      "en": "Two or three sentences on your experience and what you offer. Do not add numbers or credentials you do not have."
+     },
+     "example": {
+      "ar": "محاسبة بخبرة في إعداد التقارير المالية والتسويات الشهرية.",
+      "en": "Accountant experienced in financial reporting and monthly reconciliations."
+     }
+    }
+   ]
+  },
+  "experience": {
+   "title": {
+    "ar": "الخبرة العملية",
+    "en": "Work experience"
+   },
+   "repeat": true,
+   "max": 6,
+   "item_label": {
+    "ar": "خبرة",
+    "en": "Job"
+   },
+   "fields": [
+    {
+     "id": "job_title",
+     "label": {
+      "ar": "المسمّى الوظيفي",
+      "en": "Job title"
+     },
+     "type": "text",
+     "max": 100,
+     "required": true,
+     "example": {
+      "ar": "محاسب",
+      "en": "Accountant"
+     }
+    },
+    {
+     "id": "company",
+     "label": {
+      "ar": "جهة العمل",
+      "en": "Employer"
+     },
+     "type": "text",
+     "max": 100,
+     "required": true,
+     "example": {
+      "ar": "شركة النور",
+      "en": "Al Noor Company"
+     }
+    },
+    {
+     "id": "start",
+     "label": {
+      "ar": "تاريخ البداية",
+      "en": "Start date"
+     },
+     "type": "date",
+     "max": 20,
+     "required": true,
+     "example": {
+      "ar": "03/2021",
+      "en": "03/2021"
+     }
+    },
+    {
+     "id": "current",
+     "label": {
+      "ar": "ما زلت أعمل هنا",
+      "en": "I still work here"
+     },
+     "type": "bool",
+     "max": 1,
+     "required": false
+    },
+    {
+     "id": "end",
+     "label": {
+      "ar": "تاريخ النهاية",
+      "en": "End date"
+     },
+     "type": "date",
+     "max": 20,
+     "required": true,
+     "example": {
+      "ar": "08/2024",
+      "en": "08/2024"
+     }
+    },
+    {
+     "id": "duties",
+     "label": {
+      "ar": "المسؤوليات (سطر لكل مسؤولية)",
+      "en": "Responsibilities (one per line)"
+     },
+     "type": "lines",
+     "max": 200,
+     "required": false,
+     "why": {
+      "ar": "ما كنت تقوم به يومياً.",
+      "en": "What you did day to day."
+     },
+     "example": {
+      "ar": "إعداد التقارير المالية الشهرية",
+      "en": "Prepared monthly financial reports"
+     },
+     "items": 10
+    },
+    {
+     "id": "achievements",
+     "label": {
+      "ar": "الإنجازات (سطر لكل إنجاز)",
+      "en": "Achievements (one per line)"
+     },
+     "type": "lines",
+     "max": 200,
+     "required": false,
+     "why": {
+      "ar": "نتائج حقيقية حققتها. اذكر الأرقام فقط إن كانت صحيحة.",
+      "en": "Real results you achieved. Include numbers only if accurate."
+     },
+     "example": {
+      "ar": "خفضت وقت إغلاق الشهر من 7 إلى 5 أيام",
+      "en": "Cut month-end close from 7 to 5 days"
+     },
+     "items": 6
+    }
+   ]
+  },
+  "education": {
+   "title": {
+    "ar": "التعليم",
+    "en": "Education"
+   },
+   "repeat": true,
+   "max": 5,
+   "item_label": {
+    "ar": "مؤهل",
+    "en": "Qualification"
+   },
+   "fields": [
+    {
+     "id": "degree",
+     "label": {
+      "ar": "المؤهل",
+      "en": "Degree"
+     },
+     "type": "text",
+     "max": 120,
+     "required": true,
+     "example": {
+      "ar": "إجازة في المحاسبة",
+      "en": "BSc in Accounting"
+     }
+    },
+    {
+     "id": "institution",
+     "label": {
+      "ar": "الجامعة أو المعهد",
+      "en": "Institution"
+     },
+     "type": "text",
+     "max": 120,
+     "required": true,
+     "example": {
+      "ar": "جامعة دمشق",
+      "en": "Damascus University"
+     }
+    },
+    {
+     "id": "status",
+     "label": {
+      "ar": "الحالة",
+      "en": "Status"
+     },
+     "type": "select",
+     "max": 12,
+     "required": true,
+     "options": [
+      {
+       "id": "completed",
+       "label": {
+        "ar": "متخرّج",
+        "en": "Graduated"
+       }
+      },
+      {
+       "id": "expected",
+       "label": {
+        "ar": "تخرج متوقع",
+        "en": "Expected graduation"
+       }
+      },
+      {
+       "id": "ongoing",
+       "label": {
+        "ar": "قيد الدراسة",
+        "en": "In progress"
+       }
+      }
+     ]
+    },
+    {
+     "id": "year",
+     "label": {
+      "ar": "سنة التخرج",
+      "en": "Graduation year"
+     },
+     "type": "date",
+     "max": 20,
+     "required": false,
+     "example": {
+      "ar": "2020",
+      "en": "2020"
+     }
+    },
+    {
+     "id": "gpa",
+     "label": {
+      "ar": "المعدل (اختياري)",
+      "en": "GPA (optional)"
+     },
+     "type": "text",
+     "max": 20,
+     "required": false,
+     "hidden_by_default": true
+    }
+   ]
+  },
+  "certifications": {
+   "title": {
+    "ar": "الشهادات والدورات",
+    "en": "Certifications"
+   },
+   "repeat": true,
+   "max": 8,
+   "item_label": {
+    "ar": "شهادة",
+    "en": "Certificate"
+   },
+   "fields": [
+    {
+     "id": "name",
+     "label": {
+      "ar": "اسم الشهادة",
+      "en": "Certificate name"
+     },
+     "type": "text",
+     "max": 120,
+     "required": true,
+     "example": {
+      "ar": "شهادة إدارة المشاريع PMP",
+      "en": "PMP Project Management"
+     }
+    },
+    {
+     "id": "issuer",
+     "label": {
+      "ar": "الجهة المانحة",
+      "en": "Issuer"
+     },
+     "type": "text",
+     "max": 100,
+     "required": false
+    },
+    {
+     "id": "year",
+     "label": {
+      "ar": "السنة",
+      "en": "Year"
+     },
+     "type": "date",
+     "max": 20,
+     "required": false,
+     "example": {
+      "ar": "2022",
+      "en": "2022"
+     }
+    }
+   ]
+  },
+  "skills": {
+   "title": {
+    "ar": "المهارات",
+    "en": "Skills"
+   },
+   "repeat": false,
+   "fields": [
+    {
+     "id": "items",
+     "label": {
+      "ar": "المهارات (سطر لكل مهارة)",
+      "en": "Skills (one per line)"
+     },
+     "type": "lines",
+     "max": 50,
+     "required": false,
+     "why": {
+      "ar": "الأدوات والمهارات التي تتقنها فعلاً.",
+      "en": "Tools and skills you genuinely have."
+     },
+     "example": {
+      "ar": "Excel",
+      "en": "Excel"
+     },
+     "items": 30
+    }
+   ]
+  },
+  "projects": {
+   "title": {
+    "ar": "المشاريع",
+    "en": "Projects"
+   },
+   "repeat": true,
+   "max": 5,
+   "item_label": {
+    "ar": "مشروع",
+    "en": "Project"
+   },
+   "fields": [
+    {
+     "id": "name",
+     "label": {
+      "ar": "اسم المشروع",
+      "en": "Project name"
+     },
+     "type": "text",
+     "max": 100,
+     "required": true,
+     "example": {
+      "ar": "نظام مخزون للمتجر",
+      "en": "Store inventory system"
+     }
+    },
+    {
+     "id": "role",
+     "label": {
+      "ar": "دورك",
+      "en": "Your role"
+     },
+     "type": "text",
+     "max": 100,
+     "required": true,
+     "example": {
+      "ar": "مطوّر رئيسي",
+      "en": "Lead developer"
+     }
+    },
+    {
+     "id": "tools",
+     "label": {
+      "ar": "الأدوات المستخدمة (سطر لكل أداة)",
+      "en": "Tools used (one per line)"
+     },
+     "type": "lines",
+     "max": 40,
+     "required": false,
+     "items": 10
+    },
+    {
+     "id": "outcomes",
+     "label": {
+      "ar": "المخرجات والنتائج (سطر لكل نتيجة)",
+      "en": "Outcomes (one per line)"
+     },
+     "type": "lines",
+     "max": 200,
+     "required": true,
+     "why": {
+      "ar": "ماذا أنجز المشروع ولمن.",
+      "en": "What the project delivered and for whom."
+     },
+     "example": {
+      "ar": "أُطلق النظام وتستخدمه 3 فروع",
+      "en": "Launched; used by 3 branches"
+     },
+     "items": 5
+    },
+    {
+     "id": "link",
+     "label": {
+      "ar": "رابط المشروع (اختياري)",
+      "en": "Project link (optional)"
+     },
+     "type": "url",
+     "max": 200,
+     "required": false
+    }
+   ]
+  },
+  "languages": {
+   "title": {
+    "ar": "اللغات",
+    "en": "Languages"
+   },
+   "repeat": true,
+   "max": 6,
+   "item_label": {
+    "ar": "لغة",
+    "en": "Language"
+   },
+   "fields": [
+    {
+     "id": "language",
+     "label": {
+      "ar": "اللغة",
+      "en": "Language"
+     },
+     "type": "text",
+     "max": 50,
+     "required": true,
+     "example": {
+      "ar": "الإنجليزية",
+      "en": "English"
+     }
+    },
+    {
+     "id": "level",
+     "label": {
+      "ar": "المستوى",
+      "en": "Level"
+     },
+     "type": "select",
+     "max": 20,
+     "required": true,
+     "options": [
+      {
+       "id": "native",
+       "label": {
+        "ar": "اللغة الأم",
+        "en": "Native"
+       }
+      },
+      {
+       "id": "excellent",
+       "label": {
+        "ar": "ممتاز",
+        "en": "Excellent"
+       }
+      },
+      {
+       "id": "very_good",
+       "label": {
+        "ar": "جيد جداً",
+        "en": "Very Good"
+       }
+      },
+      {
+       "id": "good",
+       "label": {
+        "ar": "جيد",
+        "en": "Good"
+       }
+      },
+      {
+       "id": "intermediate",
+       "label": {
+        "ar": "متوسط",
+        "en": "Intermediate"
+       }
+      },
+      {
+       "id": "beginner",
+       "label": {
+        "ar": "مبتدئ",
+        "en": "Beginner"
+       }
+      }
+     ]
+    }
+   ]
+  }
+ },
+ "templates": [
+  {
+   "id": "experience",
+   "version": 1,
+   "enabled": true,
+   "order": 1,
+   "accent": "#1F3A5F",
+   "name": {
+    "ar": "الخبرة المهنية",
+    "en": "Professional experience"
+   },
+   "tagline": {
+    "ar": "تبدأ بوظائفك وإنجازاتك",
+    "en": "Leads with your jobs and achievements"
+   },
+   "for": {
+    "ar": "مناسب لمن لديه سنتا عمل فأكثر ويريد إبراز مساره الوظيفي.",
+    "en": "For people with two or more years of work who want to show their career path."
+   },
+   "priority": {
+    "ar": [
+     "الخبرة العملية",
+     "المهارات",
+     "التعليم"
+    ],
+    "en": [
+     "Work experience",
+     "Skills",
+     "Education"
+    ]
+   },
+   "preview": "previews/experience.webp",
+   "sections": [
+    {
+     "id": "personal",
+     "required": true
+    },
+    {
+     "id": "summary"
+    },
+    {
+     "id": "experience",
+     "required": true,
+     "min": 1,
+     "fields": {
+      "duties": {
+       "required": true
+      }
+     }
+    },
+    {
+     "id": "skills",
+     "required": true,
+     "min": 3
+    },
+    {
+     "id": "education",
+     "required": true,
+     "min": 1,
+     "fields": {
+      "gpa": {
+       "hidden": true
+      },
+      "status": {}
+     }
+    },
+    {
+     "id": "languages"
+    }
+   ]
+  },
+  {
+   "id": "education",
+   "version": 1,
+   "enabled": true,
+   "order": 2,
+   "accent": "#2E6B4F",
+   "name": {
+    "ar": "التعليم والشهادات",
+    "en": "Education and certifications"
+   },
+   "tagline": {
+    "ar": "تبدأ بمؤهلاتك وشهاداتك",
+    "en": "Leads with your qualifications and certificates"
+   },
+   "for": {
+    "ar": "مناسب لحديثي التخرج أو من لديه خبرة قليلة. يمكنك تخطي الخبرة.",
+    "en": "For recent graduates or limited experience. You can skip work experience."
+   },
+   "priority": {
+    "ar": [
+     "التعليم",
+     "الشهادات",
+     "المهارات"
+    ],
+    "en": [
+     "Education",
+     "Certifications",
+     "Skills"
+    ]
+   },
+   "preview": "previews/education.webp",
+   "sections": [
+    {
+     "id": "personal",
+     "required": true
+    },
+    {
+     "id": "summary"
+    },
+    {
+     "id": "education",
+     "required": true,
+     "min": 1,
+     "fields": {
+      "gpa": {
+       "hidden": false
+      }
+     }
+    },
+    {
+     "id": "certifications"
+    },
+    {
+     "id": "skills",
+     "required": true,
+     "min": 3
+    },
+    {
+     "id": "experience",
+     "fields": {
+      "achievements": {
+       "hidden": true
+      }
+     }
+    },
+    {
+     "id": "languages"
+    }
+   ]
+  },
+  {
+   "id": "skills_projects",
+   "version": 1,
+   "enabled": true,
+   "order": 3,
+   "accent": "#0F6B73",
+   "name": {
+    "ar": "المهارات والمشاريع",
+    "en": "Skills and projects"
+   },
+   "tagline": {
+    "ar": "تبدأ بأدواتك ومشاريعك",
+    "en": "Leads with your tools and projects"
+   },
+   "for": {
+    "ar": "مناسب للمصممين والمطورين وأصحاب الأعمال الحرة الذين يملكون مشاريع يعرضونها.",
+    "en": "For designers, developers and freelancers with projects to show."
+   },
+   "priority": {
+    "ar": [
+     "المهارات",
+     "المشاريع",
+     "الخبرة"
+    ],
+    "en": [
+     "Skills",
+     "Projects",
+     "Experience"
+    ]
+   },
+   "preview": "previews/skills_projects.webp",
+   "sections": [
+    {
+     "id": "personal",
+     "required": true
+    },
+    {
+     "id": "summary"
+    },
+    {
+     "id": "skills",
+     "required": true,
+     "min": 5
+    },
+    {
+     "id": "projects",
+     "required": true,
+     "min": 1
+    },
+    {
+     "id": "experience",
+     "fields": {
+      "achievements": {
+       "hidden": true
+      },
+      "duties": {
+       "max_items": 3
+      }
+     }
+    },
+    {
+     "id": "education",
+     "required": true,
+     "min": 1
+    },
+    {
+     "id": "languages"
+    }
+   ]
+  }
+ ],
+ "present": {
+  "ar": "حتى الآن",
+  "en": "Present"
+ },
+ "output_labels": {
+  "duties": {
+   "ar": "المسؤوليات",
+   "en": "Responsibilities"
+  },
+  "achievements": {
+   "ar": "الإنجازات",
+   "en": "Key achievements"
+  },
+  "tools": {
+   "ar": "الأدوات",
+   "en": "Tools"
+  },
+  "expected": {
+   "ar": "تخرج متوقع",
+   "en": "Expected"
+  },
+  "ongoing": {
+   "ar": "قيد الدراسة",
+   "en": "In progress"
+  },
+  "gpa": {
+   "ar": "المعدل",
+   "en": "GPA"
+  }
+ }
+}

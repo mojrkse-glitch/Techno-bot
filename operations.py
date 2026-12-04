@@ -37,12 +37,15 @@ def callback(bot,uid,msg,data,states):
     act=p[0] if p else "home"
     arg=p[1] if len(p)>1 else ""
     def show(text,*keys): render(bot,uid,msg,text,menu(*keys,button("⬅️ إدارة المتجر","op|home")))
+    if act=="cvl":
+        if uid==ADMIN_ID: render(bot,uid,msg,"📝 إعدادات السيرة 3.1",menu(button("فتح الإعدادات","adm|cvl_menu"),button("⬅️","op|home")))
+        return
     if act=="home":
         states.pop(uid,None)
         keys=[button("🎨 طلبات صمّملي","ds|queue"),button("💬 تذاكر الدعم","op|tickets"),button("📦 متابعة الطلبات","op|orders")]
         if uid==ADMIN_ID:
             keys.extend(button(label,"op|"+action) for label,action in [
-                ("🎨 إعدادات الخدمات","design"),("💳 وسائل الشحن","methods"),("🎟 إنشاء كوبون","coupon"),("🎁 الولاء والإحالات","rule"),
+                ("🎨 إعدادات الخدمات","design"),("📝 إعدادات السيرة 3.1","cvl"),("💳 وسائل الشحن","methods"),("🎟 إنشاء كوبون","coupon"),("🎁 الولاء والإحالات","rule"),
                 ("📣 حملة","campaign"),("👥 فريق الدعم","team"),("🏷 عروض وبطاقات","metadata"),("📊 ملخص يومي","report"),
                 ("📥 تصدير CSV","export"),("💾 نسخة SQLite","backup")])
             keys.append(button("لوحة الإدارة","adm|home"))

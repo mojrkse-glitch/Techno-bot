@@ -40,6 +40,10 @@ def init(c):
     import cv_intake
     cv_intake.init(c)
     cv_delivery.init(c)
+    import cv_outputs
+    cv_outputs.init(c)
+    import cv_sync
+    cv_sync.init(c)
     for table, name, definition in [
         ("campaigns","confirmation","TEXT"),("users","is_banned","INTEGER DEFAULT 0"),("users","joined_at","INTEGER"),
         ("checkout_orders","discount_base_stars","INTEGER"),("checkout_orders","sale_usd","TEXT"),

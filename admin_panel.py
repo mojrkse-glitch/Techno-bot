@@ -11,6 +11,7 @@ import catalog
 import checkout
 import commerce_db as store
 import cv_admin_review
+import cv_local_admin
 import cv_delivery
 import cv_intake
 import cv_pipeline
@@ -414,6 +415,8 @@ def handle_callback(bot, call, states):
         cv_card(bot, chat_id, msg_id, row, note)
     elif action in {"cvr_show", "cvr_original", "cvr_approve", "cvr_job", "cvr_field"}:
         cv_admin_review.callback(sys.modules[__name__], bot, call, view, action, args)
+    elif action.startswith("cvl_"):
+        cv_local_admin.callback(sys.modules[__name__], bot, call, view, action, args)
     elif action in {"cvfile", "cvfilere", "cvfileok", "cvfilego"}:
         cv_delivery.callback(sys.modules[__name__], bot, call, view, action, args)
     elif action in {"cvpdf", "cvsendpdf", "cvsendpdfgo", "cvresume", "cvreconcile", "cvorganized"}:

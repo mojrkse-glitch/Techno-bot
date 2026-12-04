@@ -1,0 +1,6 @@
+Python 73/73 PASS (Python 3.12, real pyTelegramBotAPI, mocked network)
+Node 67/67 PASS (Node 24, mocked DOM/DB)
+Shared assets consistency PASS
+Worker build and JS syntax PASS (placeholder URL used for build, output not included)
+Samples: regenerated and pdftotext verified (all sample checks present).
+Live PostgreSQL, Telegram, Cloudflare, Gemini, Bot Hosting Python 3.14: NOT RUN.

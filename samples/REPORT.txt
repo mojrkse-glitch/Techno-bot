@@ -1,0 +1,8 @@
+Techno Pay CV 3.1 sample report (synthetic data)
+
+01_arabic_experience: pages=1 pdf=53974B docx=19248B extract[pdftotext] missing=none
+02_english_experience: pages=1 pdf=44447B docx=14323B extract[pdftotext] missing=none
+03_long_arabic_3pages: pages=3 pdf=56503B docx=93340B extract[pdftotext] missing=none
+04_long_english_3pages: pages=4 pdf=48771B docx=52904B extract[pdftotext] missing=none
+05_arabic_education_template: pages=1 pdf=52775B docx=14427B extract[pdftotext] missing=none
+06_english_projects_template: pages=1 pdf=44298B docx=12906B extract[pdftotext] missing=none

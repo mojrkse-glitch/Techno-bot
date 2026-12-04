@@ -2,24 +2,17 @@
 <html lang="ar" dir="rtl">
 <head>
   <meta charset="utf-8">
-  <meta name="viewport" content="width=device-width,initial-scale=1">
+  <meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
   <title>Techno Pay CV</title>
   <link rel="stylesheet" href="style.css">
-  <link id="telegram-sdk" rel="preload" as="script" href="https://telegram.org/js/telegram-web-app.js">
-  <script src="form.js" defer></script>
+  <script src="https://telegram.org/js/telegram-web-app.js"></script>
+  <script type="module" src="app.js"></script>
 </head>
 <body>
 <main>
-  <header><h1>السيرة الذاتية</h1><button type="button" id="back">رجوع</button></header>
-  <p id="connection" role="status"></p>
-  <form>
-    <label><span id="language-label">لغة السيرة</span>
-      <select id="language"><option value="ar">العربية</option><option value="en">English</option></select>
-    </label>
-    <div id="fields"></div>
-    <p id="status" role="status"></p>
-    <button type="submit" id="submit" disabled>إرسال النموذج</button>
-  </form>
+  <div id="status" role="status" aria-live="polite"></div>
+  <div id="app"><p>…</p></div>
 </main>
+<noscript>JavaScript is required.</noscript>
 </body>
 </html>

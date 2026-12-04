@@ -12,6 +12,8 @@ import commerce_db as store
 import database as db
 import cv_delivery
 import cv_intake
+import cv_local_admin
+import cv_outputs
 import cv_pipeline
 import suppliers
 from shop_ui import date, label
@@ -104,12 +106,35 @@ def card(panel, bot, chat, msg, oid, note=""):
             if job["error"] == "failed":
                 pipeline_text += "\nتوقف بعد المحاولات. راجع إعدادات المرحلة ثم استأنف."
                 menu.add(panel.button("استئناف المعالجة", f"cvresume|{oid}"))
+            local = job["stage"] in cv_pipeline.LOCAL_STAGES
+            if local:
+                pipeline_text += cv_local_admin.card_lines(oid)
+                if status in cv_delivery.OPEN_STATES:
+                    if job["stage"] == "hold":
+                        menu.add(panel.button("✅ أرسل PDF وWord للعميل", f"cvl_release|{oid}"))
+                    for fmt, record in cv_outputs.status(oid).items():
+                        menu.row(panel.button(f"👁 {cv_local_admin.FORMAT_NAMES[fmt]}", f"cvl_get|{oid}|{fmt}"),
+                                 *([panel.button(f"وصل ({cv_local_admin.FORMAT_NAMES[fmt]})", f"cvl_ok|{oid}|{fmt}"),
+                                    panel.button(f"أعد إرسال {cv_local_admin.FORMAT_NAMES[fmt]}", f"cvl_re|{oid}|{fmt}")]
+                                   if record["state"] in ("uncertain", "failed") else []))
+            elif status in cv_delivery.OPEN_STATES and not (job["stage"] in {"design", "export", "pdf"}):
+                menu.add(panel.button("⚙️ توليد محلي (PDF + Word)", f"cvl_use|{oid}"))
             if job["stage"] == "ready":
                 menu.add(panel.button("معاينة PDF", f"cvpdf|{oid}"))
                 if status in cv_delivery.OPEN_STATES:
                     menu.add(panel.button("أرسل PDF للزبون", f"cvsendpdf|{oid}"))
         elif not missing:
             pipeline_text = "\nبانتظار عامل المعالجة."
+            if status in cv_delivery.OPEN_STATES:
+                menu.add(panel.button("⚙️ توليد محلي (PDF + Word)", f"cvl_use|{oid}"))
+        if submission["template_id"]:
+            pipeline_text = f"\nالقالب: {escape(submission['template_id'])} v{submission['template_version']} · اللغة: {submission['resume_language']}" + pipeline_text
+    if row["product_id"] == "cv" and not submission and status in cv_delivery.OPEN_STATES:
+        import cv_sync
+        rejection = cv_sync.rejected(oid)
+        if rejection:
+            pipeline_text += "\nرفض استيراد المسودة: " + escape(rejection)
+            menu.add(panel.button("🔓 إعادة فتح المسودة دون دفع", f"cvl_reopen|{oid}"))
     ticket = store.get_ticket(oid)
     wallet_paid = row["wallet_amount"] is not None
     amount = f"{row['wallet_amount']} USD من المحفظة" if wallet_paid else f"{row['stars']} ⭐"

@@ -73,6 +73,8 @@ class UpgradeTest(unittest.TestCase):
         return oid
 
     def test_paid_notifications_card_and_intake(self):
+        # مسار الإطلاق القديم (لوحة أزرار + sendData) يبقى للرجوع عبر CV_MINIAPP_MODE=legacy
+        self.enterContext(patch.dict("os.environ", {"CV_MINIAPP_MODE": "legacy"}))
         oid = self.payment()
         with patch.object(cv_intake, "webapp_url", return_value="https://example.invalid/form"):
             notifications.push(self.bot)
